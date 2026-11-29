@@ -1,0 +1,28 @@
+# Pushing a tag like v0.2.0 builds the app and publishes it as a GitHub release.
+# macos-26 is used so the Liquid Glass look is compiled in (it needs the macOS 26 SDK).
+name: Release
+
+on:
+  push:
+    tags: ["v*"]
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: macos-26
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Build
+        run: |
+          VERSION="${GITHUB_REF_NAME#v}" ./build-app.sh --zip
+
+      - name: Publish release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          VERSION="${GITHUB_REF_NAME#v}"
+          gh release create "$GITHUB_REF_NAME" "Driftwall-$VERSION.zip" \
+            --title "Driftwall $VERSION" --generate-notes
