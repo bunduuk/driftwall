@@ -84,20 +84,33 @@ struct UpdatesGroup: View {
         }
     }
 
+    private var installDetail: String {
+        if let progress = updater.progress { return progress }
+        if let error = updater.installError { return error }
+        return detail
+    }
+
     var body: some View {
         SettingsGroup(title: "About and updates") {
-            SettingRow(title: "Driftwall", detail: detail) {
+            SettingRow(title: "Driftwall", detail: installDetail) {
                 if case .available(_, let url) = updater.state {
-                    Button("Download") { NSWorkspace.shared.open(url) }
-                        .buttonStyle(PrimaryButtonStyle(compact: true))
-                        .tip("Opens the download from GitHub")
+                    if updater.canInstallInPlace {
+                        Button("Install and restart") { Task { await updater.install() } }
+                            .buttonStyle(PrimaryButtonStyle(compact: true))
+                            .disabled(updater.progress != nil)
+                            .tip("Downloads it, replaces Driftwall and opens it again")
+                    } else {
+                        Button("Download") { NSWorkspace.shared.open(url) }
+                            .buttonStyle(PrimaryButtonStyle(compact: true))
+                            .tip("Opens the download from GitHub")
+                    }
                 } else {
                     Button("Check for updates") { Task { await updater.check(manual: true) } }
                         .buttonStyle(GhostButtonStyle())
                         .disabled(updater.state == .checking)
                 }
             }
-            SettingRow(title: "Check automatically", detail: "About once a day, from GitHub.") {
+            SettingRow(title: "Check automatically", detail: "When Driftwall opens, then about once a day, from GitHub.") {
                 Toggle("", isOn: $engine.settings.autoCheckUpdates)
                     .labelsHidden().toggleStyle(.switch).tint(Theme.orange)
             }

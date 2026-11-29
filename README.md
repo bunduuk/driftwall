@@ -2,6 +2,15 @@
 
 A Mac menu bar app that keeps a fresh library of 4K abstract, geometric and fluid wallpapers, and changes your wallpaper on a timer, when you plug in the charger, or when your Mac wakes.
 
+<p align="center">
+  <img src="assets/screenshots/library.png" width="720" alt="The Driftwall library">
+</p>
+<p align="center">
+  <img src="assets/screenshots/styles.png" width="480" alt="Styles page">
+  &nbsp;
+  <img src="assets/screenshots/menu.png" width="220" alt="Menu bar panel">
+</p>
+
 ## Install
 
 1. Download the latest `Driftwall-x.y.z.zip` from [Releases](https://github.com/bunduuk/driftwall/releases).
@@ -12,7 +21,7 @@ If macOS still refuses, open Terminal and run:
 
     xattr -dr com.apple.quarantine /Applications/Driftwall.app
 
-Needs macOS 13 or later. Turn on **Open Driftwall when I log in** in its Settings.
+Needs macOS 13 or later. Once installed, Driftwall checks GitHub when it opens (and about once a day) and can update itself in one click from its Settings or the Now page. Turn on **Open Driftwall when I log in** in its Settings.
 
 ## What it does
 

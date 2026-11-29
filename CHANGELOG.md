@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.1.1
+
+- One-click updates: when a newer version is out, press **Install and restart** (Now page or Settings). Driftwall downloads it from GitHub, checks it is the right app and version, replaces itself and reopens
+- Checks for updates when it opens, after waking if it has been a while, and about once a day
+- Household sharing: no more false "stuck" warnings once a picture has reached iCloud, and each warning now gives advice that matches the real problem
+- Household sharing: a wallpaper you already have is not added twice
+- Invite goes through Finder, and Driftwall explains how to turn on iCloud Drive when it is off
+- Screenshots in the README
+
 ## 0.1.0
 
 First public release.

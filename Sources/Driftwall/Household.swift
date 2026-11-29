@@ -54,7 +54,9 @@ final class Household: NSObject, ObservableObject, UNUserNotificationCenterDeleg
     @Published var mine: [SharedWallpaper] = []       // shared by you, still in the folder
     @Published var members: [String] = []             // the other people
     @Published var found: URL?                        // a household folder waiting in iCloud Drive
+    @Published var uploadHint: String = ""            // what to try, matching the problem above
     @Published var uploadProblem: String?             // set when what you shared is not reaching iCloud
+    @Published var showInviteHelp = false             // the steps for sharing the folder from Finder
 
     private var timer: Timer?
     /// Wakes Driftwall when files arrive in the household folder, so it never has to keep checking.
@@ -205,14 +207,37 @@ final class Household: NSObject, ObservableObject, UNUserNotificationCenterDeleg
         mine = []
         members = []
         uploadProblem = nil
+        showInviteHelp = false
         lookForHousehold()
         Navigation.shared.showToast("You left the household")
     }
 
-    /// Opens the Mac share sheet on the household folder, to invite someone with iCloud.
+    /// True when the household folder lives in iCloud Drive (not Dropbox or another folder).
+    var isInICloud: Bool {
+        guard let root = folderURL else { return false }
+        return root.standardizedFileURL.path.hasPrefix(iCloudDrive.standardizedFileURL.path)
+    }
+
+    /// macOS only lets Finder create an iCloud folder invitation (an app needs Apple's paid CloudKit setup),
+    /// so Invite shows the folder in Finder and explains the three clicks.
     func invite() {
         guard let root = folderURL else { return }
-        showSharePicker([root])
+        if isInICloud && !iCloudAvailable {
+            Navigation.shared.showToast("Turn on iCloud Drive first")
+            return
+        }
+        NSWorkspace.shared.activateFileViewerSelecting([root])
+        showInviteHelp = true
+    }
+
+    /// Opens the iCloud page of System Settings.
+    func openICloudSettings() {
+        let links = ["x-apple.systempreferences:com.apple.systempreferences.AppleIDSettings?iCloud",
+                     "x-apple.systempreferences:com.apple.preferences.AppleIDPrefPane"]
+        for link in links {
+            if let url = URL(string: link), NSWorkspace.shared.open(url) { return }
+        }
+        NSWorkspace.shared.open(URL(fileURLWithPath: "/System/Applications/System Settings.app"))
     }
 
     private func showSharePicker(_ items: [Any]) {
@@ -378,6 +403,7 @@ final class Household: NSObject, ObservableObject, UNUserNotificationCenterDeleg
             }
         }
         members = Array(Set(names)).sorted()
+        if !members.isEmpty { showInviteHelp = false }   // someone joined: the steps did their job
 
         // Everyone else has it (or turned it down): take the picture out of the folder to free the space.
         let myDir = memberDir(root, engine.settings.deviceID)
@@ -499,27 +525,48 @@ final class Household: NSObject, ObservableObject, UNUserNotificationCenterDeleg
     /// Looks at the files you shared and says so when iCloud is not taking them.
     private func checkUpload(of items: [SharedWallpaper], in dir: URL) {
         var problem: String?
+        var hint = ""
         let keys: Set<URLResourceKey> = [.isUbiquitousItemKey, .ubiquitousItemIsUploadedKey,
                                          .ubiquitousItemIsUploadingKey, .ubiquitousItemUploadingErrorKey]
         for item in items {
             let url = URL(fileURLWithPath: dir.appendingPathComponent(item.file).path)   // fresh, so nothing is cached
             guard let values = try? url.resourceValues(forKeys: keys), values.isUbiquitousItem == true else { continue }
             let age = Date().timeIntervalSince(item.sharedAt)
-            if values.ubiquitousItemUploadingError != nil {
-                problem = "iCloud could not upload what you shared. Your iCloud storage may be full."
+            if values.ubiquitousItemIsUploaded == true { continue }   // it reached iCloud: any old error is stale
+            if age > 180, let err = values.ubiquitousItemUploadingError as NSError? {   // brief errors fix themselves
+                // Only blame storage when iCloud says so (4354 = not uploaded due to quota).
+                let quota = err.domain == NSCocoaErrorDomain && err.code == 4354
+                let offline = err.domain == NSCocoaErrorDomain && err.code == 4355
+                if quota {
+                    problem = "iCloud says your storage is full."
+                    hint = "Free some space in System Settings > Apple ID > iCloud > Manage, or switch to a different folder with Leave, then Use another folder. It sends again by itself once there is room."
+                } else if offline {
+                    problem = "iCloud is not reachable right now."
+                    hint = "Check your internet connection and that iCloud Drive is not paused in Finder. It sends again by itself once iCloud is back."
+                } else {
+                    problem = "iCloud could not upload what you shared (\(err.localizedDescription) [\(err.domain) \(err.code)])."
+                    hint = "Try turning iCloud Drive off and on in System Settings > Apple ID > iCloud. It sends again by itself afterwards."
+                }
                 break
             }
             if values.ubiquitousItemIsUploaded != true, age > 600 {
-                problem = values.ubiquitousItemIsUploading == true
-                    ? "Your shared wallpaper is taking a long time to upload. Check your internet connection."
-                    : "Your shared wallpaper is not uploading. Your iCloud storage may be full."
+                if values.ubiquitousItemIsUploading == true {
+                    problem = "Your shared wallpaper is taking a long time to upload."
+                    hint = "Large pictures need a good connection. Check your internet; it keeps going by itself."
+                } else {
+                    problem = "iCloud has not started uploading your shared wallpaper."
+                    hint = "Make sure iCloud Drive is on and not paused, then give it a few minutes."
+                }
                 break
             }
         }
         if let problem, uploadProblem == nil {
             Navigation.shared.showToast("Sharing is stuck. Open Devices to see why.")
             engine.status = problem
+        } else if problem == nil, let old = uploadProblem, engine.status == old {
+            engine.status = "Ready"    // it sorted itself out: do not leave the old warning behind
         }
+        uploadHint = hint
         uploadProblem = problem
     }
 
@@ -528,6 +575,17 @@ final class Household: NSObject, ObservableObject, UNUserNotificationCenterDeleg
 
     func accept(_ item: SharedWallpaper) {
         guard let url = imageURL(item) else { return }
+        // Already in this library (same web address, or same file size and pixel size)? Do not add a second copy.
+        let bytes = Images.fileSize(url)
+        let duplicate = engine.entries.contains { e in
+            (!item.sourceURL.isEmpty && e.sourceURL == item.sourceURL)
+                || (bytes > 0 && e.bytes == bytes && e.width == item.width && e.height == item.height)
+        }
+        if duplicate {
+            markHandled(item)
+            Navigation.shared.showToast("You already have this one")
+            return
+        }
         // Only confirm once the picture is safely in your own library. A failed copy leaves it waiting.
         if engine.importFile(url, id: "shared-\(item.id)", sourceURL: item.sourceURL) {
             markHandled(item)

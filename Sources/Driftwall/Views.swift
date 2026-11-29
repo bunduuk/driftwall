@@ -200,12 +200,34 @@ struct MenuView: View {
                         engine.entries.filter { !$0.disliked }.count, engine.usedGB, engine.settings.storageLimitGB))
                 .font(Typo.small).foregroundColor(Theme.text3)
             Spacer()
-            Button { engine.openLibraryFolder() } label: { Image(systemName: "folder") }
-                .buttonStyle(.plain).foregroundColor(Theme.text2).help("Show files in Finder")
-            Button("Quit") { NSApplication.shared.terminate(nil) }
-                .buttonStyle(.plain).font(Typo.small).foregroundColor(Theme.text2)
+            FooterButton(label: { Image(systemName: "folder").font(.system(size: 13, weight: .medium)) },
+                         help: "Show files in Finder") { engine.openLibraryFolder() }
+            FooterButton(label: { Text("Quit").font(.system(size: 12.5, weight: .medium)) },
+                         help: "Quit Driftwall") { NSApplication.shared.terminate(nil) }
                 .keyboardShortcut("q")
         }
+    }
+}
+
+/// A small footer button that lights up when you point at it, like the icons above.
+private struct FooterButton<Label: View>: View {
+    @ViewBuilder let label: () -> Label
+    let help: String
+    let action: () -> Void
+    @State private var hover = false
+
+    var body: some View {
+        Button(action: action) {
+            label()
+                .foregroundColor(hover ? .white : Theme.text2)
+                .padding(.horizontal, 10).padding(.vertical, 6)
+                .background(Color.white.opacity(hover ? 0.12 : 0), in: Capsule())
+                .contentShape(Capsule())
+        }
+        .buttonStyle(.plain)
+        .onHover { hover = $0 }
+        .animation(.easeOut(duration: 0.12), value: hover)
+        .help(help)
     }
 }
 

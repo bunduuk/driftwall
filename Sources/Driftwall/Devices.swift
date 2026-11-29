@@ -177,7 +177,7 @@ struct DevicesPage: View {
             VStack(alignment: .leading, spacing: 18) {
                 stepGroup("Starting one", [
                     ("Start the household", "Press Start a household. Driftwall makes the folder in iCloud Drive."),
-                    ("Invite the other person", "Press Invite and choose how to send the iCloud invitation."),
+                    ("Invite the other person", "Press Invite. Finder opens with the folder selected: right-click it, choose Share, and invite them with permission to make changes."),
                 ], start: 1)
                 Divider().overlay(Color.white.opacity(0.08))
                 stepGroup("Joining one", [
@@ -190,9 +190,14 @@ struct DevicesPage: View {
             .overlay(RoundedRectangle(cornerRadius: 18, style: .continuous).stroke(Color.white.opacity(0.08)))
 
             HStack(spacing: 10) {
-                Button("Start a household") { household.startHousehold() }
-                    .buttonStyle(PrimaryButtonStyle())
-                    .disabled(!household.iCloudAvailable)
+                if household.iCloudAvailable {
+                    Button("Start a household") { household.startHousehold() }
+                        .buttonStyle(PrimaryButtonStyle())
+                } else {
+                    Button("Turn on iCloud Drive") { household.openICloudSettings() }
+                        .buttonStyle(PrimaryButtonStyle())
+                        .tip("Opens iCloud in System Settings. Switch on iCloud Drive, then come back")
+                }
                 Button("Use another folder...") { household.chooseFolder() }
                     .buttonStyle(GhostButtonStyle())
                     .tip("For a folder outside iCloud Drive, such as Dropbox")
@@ -200,7 +205,7 @@ struct DevicesPage: View {
         }
 
         if !household.iCloudAvailable {
-            Label("iCloud Drive is off on this Mac. Turn it on in System Settings, or use another folder you both can open.",
+            Label("Households use iCloud Drive, and it is off on this Mac. Turn it on in System Settings (Apple Account, then iCloud, then iCloud Drive), or use another folder you can both open, such as Dropbox.",
                   systemImage: "exclamationmark.circle")
                 .font(Typo.small).foregroundColor(Theme.text2)
                 .fixedSize(horizontal: false, vertical: true)
@@ -211,6 +216,37 @@ struct DevicesPage: View {
             .fixedSize(horizontal: false, vertical: true)
     }
 
+    /// How to invite, done in Finder because macOS keeps iCloud folder sharing to itself.
+    private var inviteHelp: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            HStack {
+                Label("Finder is open with your household folder selected", systemImage: "folder.badge.person.crop")
+                    .font(Typo.bodyStrong)
+                Spacer()
+                Button { household.showInviteHelp = false } label: { Image(systemName: "xmark") }
+                    .buttonStyle(.plain).foregroundColor(Theme.text3)
+                    .tip("Hide these steps")
+            }
+            if household.isInICloud {
+                stepGroup("Invite from Finder", [
+                    ("Right-click the folder", "Right-click \(household.folderURL?.lastPathComponent ?? "Driftwall Household") and choose Share."),
+                    ("Choose Collaborate", "Under the people options, set it to Only invited people, with permission Can make changes."),
+                    ("Send it", "Pick Messages or Mail and send it to them. They accept it, open Driftwall, and press Join household."),
+                ], start: 1)
+            } else {
+                Text("This folder is not in iCloud Drive. Share it with the app it belongs to (for example Dropbox's Share option), then ask them to choose it with Use another folder in Driftwall.")
+                    .font(Typo.small).foregroundColor(Theme.text2)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+            Text("Quicker on the same Wi-Fi: switch on Nearby Macs above and pair instead. No folder needed.")
+                .font(Typo.small).foregroundColor(Theme.text3)
+        }
+        .padding(18)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background(Color.white.opacity(0.05), in: RoundedRectangle(cornerRadius: 18, style: .continuous))
+        .overlay(RoundedRectangle(cornerRadius: 18, style: .continuous).stroke(Color.white.opacity(0.08)))
+    }
+
     /// In a household.
     @ViewBuilder
     private var joinedHousehold: some View {
@@ -219,7 +255,7 @@ struct DevicesPage: View {
             HStack(spacing: 8) {
                 Button("Invite") { household.invite() }
                     .buttonStyle(GhostButtonStyle())
-                    .tip("Send an iCloud invitation to someone")
+                    .tip("Shows the folder in Finder so you can share it")
                 Button("Leave") {
                     if Confirm.ask("Leave the household?",
                                    "Everything you shared is removed from the shared folder. Wallpapers already in anyone's library stay there.",
@@ -244,9 +280,21 @@ struct DevicesPage: View {
                     .glass(Capsule())
             }
         }
-        if household.members.isEmpty {
+        if household.members.isEmpty && !household.showInviteHelp {
             Text("No one else has joined yet. Press Invite to ask them.")
                 .font(Typo.small).foregroundColor(Theme.text2)
+        }
+        if household.isInICloud && !household.iCloudAvailable {
+            HStack(spacing: 10) {
+                Label("iCloud Drive is off, so sharing has stopped.", systemImage: "exclamationmark.triangle.fill")
+                    .font(Typo.small).foregroundColor(Theme.orange)
+                Spacer()
+                Button("Turn on iCloud Drive") { household.openICloudSettings() }
+                    .buttonStyle(GhostButtonStyle())
+            }
+        }
+        if household.showInviteHelp {
+            inviteHelp
         }
 
         Divider().overlay(Color.white.opacity(0.08))
@@ -291,7 +339,7 @@ struct DevicesPage: View {
                     Label {
                         VStack(alignment: .leading, spacing: 4) {
                             Text(problem).font(Typo.bodyStrong)
-                            Text("Free some space in System Settings > Apple ID > iCloud > Manage, or switch to a different folder with Leave, then Use another folder. It sends again by itself once there is room.")
+                            Text(household.uploadHint)
                                 .font(Typo.small).foregroundColor(Theme.text2)
                         }
                     } icon: {
