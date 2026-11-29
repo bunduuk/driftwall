@@ -41,7 +41,7 @@ enum AIEngine: String, CaseIterable, Identifiable {
 
     var keyPage: String {
         switch self {
-        case .cloudflare: return "https://dash.cloudflare.com/profile/api-tokens"
+        case .cloudflare: return "https://dash.cloudflare.com/?to=/:account/ai/workers-ai"
         case .siliconflow: return "https://cloud.siliconflow.com/account/ak"
         case .fal: return "https://fal.ai/dashboard/keys"
         case .openai: return "https://platform.openai.com/api-keys"
@@ -68,7 +68,7 @@ enum AIEngine: String, CaseIterable, Identifiable {
     /// What to do to get going, shown under the key box.
     var setup: String {
         switch self {
-        case .cloudflare: return "Make a free Cloudflare account, copy your Account ID from the dashboard, then create an API token with the Workers AI permission."
+        case .cloudflare: return "1. Press Get a key. It opens Workers AI in your Cloudflare account (sign up first if you need to).\n2. Click REST API, top right.\n3. Under Get Account ID, press the copy button and paste it into the Account ID box.\n4. Press Create a Workers AI API Token, then Create API Token, then Copy API Token. Cloudflare shows it only once, so paste it into the key box straight away."
         case .siliconflow: return "Make an account on siliconflow.com and create an API key."
         case .fal: return "Make an account on fal.ai, add a little credit and create a key."
         case .openai: return "Create a key in your OpenAI account and make sure billing is on."
@@ -275,23 +275,43 @@ extension Upscaler {
             sharpen.inputImage = large
             sharpen.radius = 2.0
             sharpen.intensity = 0.6
-            guard var result = sharpen.outputImage?.cropped(to: large.extent) else { throw UpscaleError.failed }
+            guard let plain = sharpen.outputImage?.cropped(to: large.extent) else { throw UpscaleError.failed }
 
             // A touch of film grain hides the softness of a big enlargement and stops banding in smooth gradients.
+            var grainy: CIImage?
             if grain, let noise = CIFilter.randomGenerator().outputImage {
                 let tint = CIFilter.colorMatrix()
-                tint.inputImage = noise.cropped(to: result.extent)
+                tint.inputImage = noise.cropped(to: plain.extent)
                 tint.rVector = CIVector(x: 0, y: 1, z: 0, w: 0)
                 tint.gVector = CIVector(x: 0, y: 1, z: 0, w: 0)
                 tint.bVector = CIVector(x: 0, y: 1, z: 0, w: 0)
                 tint.aVector = CIVector(x: 0, y: 0, z: 0, w: 0)
                 tint.biasVector = CIVector(x: 0, y: 0, z: 0, w: 0.045)
-                if let speckle = tint.outputImage { result = speckle.composited(over: result) }
+                if let speckle = tint.outputImage { grainy = speckle.composited(over: plain).cropped(to: plain.extent) }
             }
 
             let space = CGColorSpace(name: CGColorSpace.sRGB) ?? CGColorSpaceCreateDeviceRGB()
-            try Upscaler.context.writeJPEGRepresentation(of: result, to: output, colorSpace: space,
-                                                    options: [CIImageRepresentationOption(rawValue: kCGImageDestinationLossyCompressionQuality as String): 0.92])
+            let options = [CIImageRepresentationOption(rawValue: kCGImageDestinationLossyCompressionQuality as String): 0.92]
+            // Core Image sometimes refuses a render on the graphics card ("CINonLocalizedDescriptionKey error 1").
+            // Try with grain, then without, then on the processor, so the picture is never lost.
+            let software = CIContext(options: [.useSoftwareRenderer: true, .cacheIntermediates: false])
+            var attempts: [(CIContext, CIImage)] = []
+            if let grainy { attempts.append((Upscaler.context, grainy)) }
+            attempts.append((Upscaler.context, plain))
+            attempts.append((software, plain))
+            var lastError: Error = UpscaleError.failed
+            var written = false
+            for (context, picture) in attempts {
+                do {
+                    try context.writeJPEGRepresentation(of: picture, to: output, colorSpace: space, options: options)
+                    written = true
+                    break
+                } catch {
+                    lastError = error
+                    try? FileManager.default.removeItem(at: output)
+                }
+            }
+            if !written { throw lastError }
             guard let size = Images.pixelSize(output), size.width >= Images.minWidth, size.height >= Images.minHeight else {
                 try? FileManager.default.removeItem(at: output)
                 throw UpscaleError.tooSmall
@@ -645,6 +665,8 @@ struct AIRow: View {
     @ObservedObject private var ai = AIStudio.shared
     let item: GeneratedItem
     @State private var image: NSImage?
+    @State private var box = FrameBox()
+    @State private var hovering = false
 
     var body: some View {
         HStack(spacing: 14) {
@@ -657,7 +679,23 @@ struct AIRow: View {
                         Color.white.opacity(0.06)
                     }
                 }
+                .overlay {
+                    if hovering {
+                        Image(systemName: "arrow.up.left.and.arrow.down.right")
+                            .font(.system(size: 18, weight: .semibold))
+                            .foregroundColor(.white)
+                            .padding(10)
+                            .background(Circle().fill(Color.black.opacity(0.45)))
+                            .transition(.opacity)
+                    }
+                }
+                .liveFrame(box)
                 .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
+                .contentShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
+                .onHover { hovering = $0 }
+                .animation(.easeOut(duration: 0.15), value: hovering)
+                .onTapGesture { Navigation.shared.expand(.generated(item), from: box.frame, radius: 12) }
+                .tip("Click to see it large")
 
             VStack(alignment: .leading, spacing: 3) {
                 Text(item.prompt).font(Typo.bodyStrong).lineLimit(2)

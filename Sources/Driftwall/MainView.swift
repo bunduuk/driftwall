@@ -19,11 +19,13 @@ enum Page: String, CaseIterable, Identifiable {
 enum Expanded {
     case local(String)
     case remote(Wallhaven.Item)
+    case generated(GeneratedItem)
 
     var key: String {
         switch self {
         case .local(let id): return "l-" + id
         case .remote(let item): return "r-" + item.id
+        case .generated(let item): return "g-" + item.id
         }
     }
 }

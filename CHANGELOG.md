@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.1.2
+
+- Menu bar panel: now has the same teal and orange glow as the main window, and stays dark and readable when your Mac is in Light mode
+- AI wallpapers: the free engine no longer fails with a Core Image error. It retries without film grain, then on the processor, so the picture is not lost
+- AI wallpapers: click a picture waiting for review to see it large, with Keep and Bin
+- Cloudflare setup: the in-app guide now has exact steps with the real button names, and Get a key opens Workers AI directly
+
 ## 0.1.1
 
 - One-click updates: when a newer version is out, press **Install and restart** (Now page or Settings). Driftwall downloads it from GitHub, checks it is the right app and version, replaces itself and reopens
