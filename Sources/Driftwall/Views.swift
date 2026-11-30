@@ -47,6 +47,10 @@ struct MenuView: View {
         }
         .padding(16)
         .frame(width: 330)
+        // The panel is designed dark. Its window follows the system look, so in Light mode the white text
+        // sat on a light grey panel. Paint our own dark background and force dark colours inside.
+        .background(PanelBackground())
+        .environment(\.colorScheme, .dark)
         .preferredColorScheme(.dark)
     }
 
@@ -735,6 +739,8 @@ struct ExpandedLayer: View {
         case .remote(let item):
             let parts = item.resolution.split(separator: "x").compactMap { Double($0) }
             return parts.count == 2 && parts[1] > 0 ? CGFloat(parts[0] / parts[1]) : 16 / 9
+        case .generated:
+            return 16 / 9      // AI wallpapers are always cropped to 16:9
         }
     }
 
@@ -765,6 +771,7 @@ struct ExpandedLayer: View {
                     switch expanded {
                     case .local(let id): LocalPreviewView(id: id)
                     case .remote(let item): RemotePreviewView(item: item)
+                    case .generated(let item): GeneratedPreviewView(item: item)
                     }
                 }
                 .frame(width: rect.width, height: rect.height)
@@ -867,6 +874,53 @@ struct LocalPreviewView: View {
             guard let entry else { return }
             let url = engine.url(for: entry)
             // The small version is already cached from the tile, so the picture appears at once.
+            image = await Thumbnails.load(url, maxPixel: 640)
+            if let big = await Thumbnails.load(url, maxPixel: 2800) { image = big }
+        }
+    }
+}
+
+/// An AI wallpaper waiting for review, large, with Keep and Bin.
+struct GeneratedPreviewView: View {
+    let item: GeneratedItem
+    @ObservedObject private var ai = AIStudio.shared
+    @ObservedObject private var nav = Navigation.shared
+    @State private var image: NSImage?
+
+    var body: some View {
+        ZStack {
+            Color.black.opacity(0.2)
+            if let image {
+                Image(nsImage: image).resizable().scaledToFill()
+            } else {
+                ProgressView()
+            }
+        }
+        .clipped()
+        .overlay(alignment: .bottom) {
+            if nav.controlsVisible {
+                HStack(spacing: 12) {
+                    Button("Bin") {
+                        Navigation.shared.collapse()
+                        ai.discard(item)
+                    }
+                    .buttonStyle(GhostButtonStyle())
+                    .tip("Delete it. Driftwall learns to make fewer like it")
+                    Button("Keep") {
+                        Navigation.shared.collapse()
+                        ai.keep(item)
+                    }
+                    .buttonStyle(PrimaryButtonStyle())
+                    .tip("Add it to your library")
+                }
+                .padding(12)
+                .glass(Capsule())
+                .padding(18)
+                .transition(.asymmetric(insertion: .opacity, removal: .identity))
+            }
+        }
+        .task {
+            let url = ai.fileURL(item)
             image = await Thumbnails.load(url, maxPixel: 640)
             if let big = await Thumbnails.load(url, maxPixel: 2800) { image = big }
         }

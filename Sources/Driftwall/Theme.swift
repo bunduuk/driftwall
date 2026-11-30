@@ -146,6 +146,29 @@ struct FluidBackground: View {
     }
 }
 
+/// The same teal, orange and coral glow as the main window, drawn once and still, for the small menu bar panel.
+struct PanelBackground: View {
+    var body: some View {
+        GeometryReader { geo in
+            ZStack {
+                Theme.background
+                glow(Theme.teal, size: 300, opacity: 0.42, geo: geo, x: 0.22, y: 0.25)
+                glow(Theme.orange, size: 240, opacity: 0.26, geo: geo, x: 0.88, y: 0.18)
+                glow(Theme.coral, size: 240, opacity: 0.2, geo: geo, x: 0.62, y: 0.92)
+            }
+            .drawingGroup()
+        }
+    }
+
+    private func glow(_ color: Color, size: CGFloat, opacity: Double, geo: GeometryProxy, x: Double, y: Double) -> some View {
+        Circle()
+            .fill(color.opacity(opacity))
+            .frame(width: size, height: size)
+            .blur(radius: 60)
+            .position(x: geo.size.width * x, y: geo.size.height * y)
+    }
+}
+
 // MARK: - Buttons
 
 struct PrimaryButtonStyle: ButtonStyle {
