@@ -14,6 +14,7 @@
 - Free AI pictures: the logo in the corner is cropped off
 - Optional AI enlarging (Settings): download a small Real-ESRGAN model once (2 MB Fast or 31 MB Best) and it enlarges new pictures on your Mac instead of stretching them. 1080p photos are then used too. Off or removed, Driftwall enlarges as before
 - Optional "On this Mac" pictures (Create): download SD-Turbo once (about 2.5 GB, checked against fixed checksums, can be resumed and removed) and make AI wallpapers on your Mac with nothing sent anywhere. Works best with AI enlarging on
+- Settings: "Sharpen after enlarging" (Off, Light, Medium, Strong) adds crispness to enlarged photos and AI wallpapers
 - Every wallpaper shows where it came from, with a link to the original page and photographer credit for Unsplash
 
 ## 0.1.3

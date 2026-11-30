@@ -287,7 +287,7 @@ extension Upscaler {
             if let ai = Enlarger.active.value {
                 aiResult = try? await AIEnlarger.shared.enlarge(image, with: ai, scaleTo: scale)
             }
-            let plain: CIImage
+            var plain: CIImage
             if let aiResult {
                 plain = aiResult
             } else {
@@ -304,6 +304,8 @@ extension Upscaler {
                 guard let sharpened = sharpen.outputImage?.cropped(to: large.extent) else { throw UpscaleError.failed }
                 plain = sharpened
             }
+
+            plain = Upscaler.extraSharpen(plain)
 
             // A touch of film grain hides the softness of a big enlargement and stops banding in smooth gradients.
             var grainy: CIImage?

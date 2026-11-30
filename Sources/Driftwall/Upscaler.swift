@@ -38,6 +38,17 @@ enum Upscaler {
     /// With the AI model a picture can be enlarged to four times its size and still look good.
     static let maxScaleWithAI = 4.1
 
+    /// The extra sharpening chosen in Settings, added after a picture has been enlarged.
+    static func extraSharpen(_ image: CIImage) -> CIImage {
+        let amount = Enlarger.sharpness.value
+        guard amount > 0 else { return image }
+        let filter = CIFilter.unsharpMask()
+        filter.inputImage = image
+        filter.radius = 1.8
+        filter.intensity = Float(amount)
+        return filter.outputImage?.cropped(to: image.extent) ?? image
+    }
+
     /// Upscales `input` so it is at least 3840 x 2160. Returns the new file; the input is removed.
     static func upscaleTo4K(_ input: URL, size: (width: Int, height: Int), model: String = "") async throws -> URL {
         try await Task.detached(priority: .utility) { () async throws -> URL in
@@ -76,7 +87,7 @@ enum Upscaler {
 
             let output = input.deletingPathExtension().appendingPathExtension("4k.jpg")
             let space = CGColorSpace(name: CGColorSpace.sRGB) ?? CGColorSpaceCreateDeviceRGB()
-            try Upscaler.context.writeJPEGRepresentation(of: result, to: output, colorSpace: space,
+            try Upscaler.context.writeJPEGRepresentation(of: Upscaler.extraSharpen(result), to: output, colorSpace: space,
                                                 options: [CIImageRepresentationOption(rawValue: kCGImageDestinationLossyCompressionQuality as String): 0.93])
 
             guard let done = Images.pixelSize(output), done.width >= Images.minWidth, done.height >= Images.minHeight else {

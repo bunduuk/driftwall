@@ -55,9 +55,26 @@ final class ActiveModelBox: @unchecked Sendable {
     }
 }
 
+/// How much extra sharpening to add after enlarging, readable from any thread.
+final class SharpenBox: @unchecked Sendable {
+    private let lock = NSLock()
+    private var amount = 0.0
+    var value: Double {
+        get { lock.lock(); defer { lock.unlock() }; return amount }
+        set { lock.lock(); amount = newValue; lock.unlock() }
+    }
+}
+
 enum Enlarger {
     /// The model in use right now, or nil for the built-in enlarging.
     static let active = ActiveModelBox()
+
+    /// Extra sharpening after enlarging. 0 is off.
+    static let sharpness = SharpenBox()
+
+    static let sharpenLevels: [(id: String, title: String, amount: Double)] = [
+        ("off", "Off", 0), ("light", "Light", 0.4), ("medium", "Medium", 0.8), ("strong", "Strong", 1.3),
+    ]
 
     static let folder: URL = {
         let dir = Store.root.appendingPathComponent("Models", isDirectory: true)
@@ -78,6 +95,7 @@ enum Enlarger {
         let chosen = EnlargeModel(rawValue: settings.enlargeModel) ?? .fast
         let model: EnlargeModel? = (settings.aiEnlarge && isInstalled(chosen)) ? chosen : nil
         active.value = model
+        sharpness.value = sharpenLevels.first { $0.id == settings.enlargeSharpen }?.amount ?? 0
         Wallhaven.aiEnlarge.value = model != nil
     }
 }

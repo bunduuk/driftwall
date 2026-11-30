@@ -243,6 +243,12 @@ struct EnlargerGroup: View {
             }
             Divider().overlay(Color.white.opacity(0.08))
             SettingRow(title: "Enlarge with AI", detail: status) { control }
+            Divider().overlay(Color.white.opacity(0.08))
+            SettingRow(title: "Sharpen after enlarging", detail: "Adds crispness to pictures that come out soft. Applies to enlarged photos and AI wallpapers.") {
+                GlassMenu(selection: $engine.settings.enlargeSharpen,
+                          options: Enlarger.sharpenLevels.map { ($0.id, $0.title) },
+                          width: 120)
+            }
         }
     }
 }

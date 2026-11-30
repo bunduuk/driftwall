@@ -184,6 +184,7 @@ struct AppSettings: Codable {
     var matchMode = "off"              // off, appearance (Light/Dark mode) or time (day and night)
     var aiEnlarge = false              // enlarge pictures with the downloaded AI model
     var enlargeModel = "fast"          // which model: fast or best
+    var enlargeSharpen = "off"         // extra sharpening after enlarging: off, light, medium, strong
 
     init() {}
 
@@ -268,6 +269,7 @@ struct AppSettings: Codable {
         matchMode = try c.decodeIfPresent(String.self, forKey: .matchMode) ?? matchMode
         aiEnlarge = try c.decodeIfPresent(Bool.self, forKey: .aiEnlarge) ?? aiEnlarge
         enlargeModel = try c.decodeIfPresent(String.self, forKey: .enlargeModel) ?? enlargeModel
+        enlargeSharpen = try c.decodeIfPresent(String.self, forKey: .enlargeSharpen) ?? enlargeSharpen
     }
 }
 
