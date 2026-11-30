@@ -46,6 +46,12 @@ enum Wallhaven {
     /// accepted and made 4K afterwards; when off, only real 4K is used.
     final class Flag: @unchecked Sendable { var value = true }
     static let allowSmaller = Flag()
+    /// On while the AI enlarger is in use: it copes well with smaller pictures, so photo sources accept 1080p.
+    static let aiEnlarge: Flag = {
+        let flag = Flag()
+        flag.value = false
+        return flag
+    }()
 
     private static var attempts: [Attempt] {
         var list = [

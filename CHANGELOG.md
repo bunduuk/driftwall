@@ -12,6 +12,7 @@
 - Library: collections, a colour filter, and an option to only change to wallpapers in one collection
 - Settings: Match the light picks brighter wallpapers in Light mode or by day, darker ones in Dark mode or at night
 - Free AI pictures: the logo in the corner is cropped off
+- Optional AI enlarging (Settings): download a small Real-ESRGAN model once (2 MB Fast or 31 MB Best) and it enlarges new pictures on your Mac instead of stretching them. 1080p photos are then used too. Off or removed, Driftwall enlarges as before
 - Every wallpaper shows where it came from, with a link to the original page and photographer credit for Unsplash
 
 ## 0.1.3

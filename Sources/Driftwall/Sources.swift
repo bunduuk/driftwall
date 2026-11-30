@@ -38,7 +38,10 @@ enum ImageSource: String, CaseIterable, Identifiable {
 /// Asks one source for pictures matching a style. Every source answers in the same shape.
 enum Sources {
     /// Photos from Pexels, Unsplash and Commons: 4K when upscaling is off, otherwise a little smaller is fine.
-    private static var minPhotoWidth: Int { Wallhaven.allowSmaller.value ? 2560 : 3840 }
+    private static var minPhotoWidth: Int {
+        guard Wallhaven.allowSmaller.value else { return 3840 }
+        return Wallhaven.aiEnlarge.value ? 1920 : 2560
+    }
 
     private struct PexelsResponse: Decodable {
         struct Photo: Decodable {

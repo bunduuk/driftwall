@@ -182,6 +182,8 @@ struct AppSettings: Codable {
     var collections: [WallCollection] = []
     var playCollection: String?        // only change to wallpapers in this collection
     var matchMode = "off"              // off, appearance (Light/Dark mode) or time (day and night)
+    var aiEnlarge = false              // enlarge pictures with the downloaded AI model
+    var enlargeModel = "fast"          // which model: fast or best
 
     init() {}
 
@@ -264,6 +266,8 @@ struct AppSettings: Codable {
         collections = try c.decodeIfPresent([WallCollection].self, forKey: .collections) ?? collections
         playCollection = try c.decodeIfPresent(String.self, forKey: .playCollection)
         matchMode = try c.decodeIfPresent(String.self, forKey: .matchMode) ?? matchMode
+        aiEnlarge = try c.decodeIfPresent(Bool.self, forKey: .aiEnlarge) ?? aiEnlarge
+        enlargeModel = try c.decodeIfPresent(String.self, forKey: .enlargeModel) ?? enlargeModel
     }
 }
 

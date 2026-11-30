@@ -10,6 +10,7 @@ final class Engine: ObservableObject {
             Store.save(settings, to: "settings.json")
             if oldValue.intervalMinutes != settings.intervalMinutes { restartTimer() }
             Wallhaven.allowSmaller.value = settings.upscaleImports
+            Enlarger.refresh(settings)
             if oldValue.shortcutsEnabled != settings.shortcutsEnabled
                 || oldValue.nextKey != settings.nextKey || oldValue.likeKey != settings.likeKey {
                 applyShortcuts()
@@ -289,6 +290,7 @@ final class Engine: ObservableObject {
         guard !started else { return }
         started = true
         Wallhaven.allowSmaller.value = settings.upscaleImports
+        Enlarger.refresh(settings)
 
         // Assigning saves the file again, which also drops API keys an older version kept in it.
         if let saved = Store.load(AppSettings.self, from: "settings.json") { settings = saved }

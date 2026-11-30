@@ -255,7 +255,7 @@ extension Upscaler {
     /// Crops a picture to 16:9, enlarges it to at least 3840 x 2160 and saves it as a JPEG.
     /// AI pictures are smooth, so a bigger enlargement than for photos is acceptable.
     static func makeWallpaper(from data: Data, to output: URL, grain: Bool = false, trim: Double = 0) async throws {
-        try await Task.detached(priority: .utility) {
+        try await Task.detached(priority: .utility) { () async throws -> Void in
             guard var image = CIImage(data: data, options: [.applyOrientationProperty: true]) else { throw UpscaleError.failed }
             // The free service stamps a logo in the bottom right corner: cut that strip off the bottom and right.
             if trim > 0 {
@@ -279,17 +279,27 @@ extension Upscaler {
             image = image.cropped(to: crop).transformed(by: CGAffineTransform(translationX: -crop.origin.x, y: -crop.origin.y))
 
             let scale = max(1, max(Double(Images.minWidth) / crop.width, Double(Images.minHeight) / crop.height) * 1.001)
-            let resize = CIFilter.lanczosScaleTransform()
-            resize.inputImage = image
-            resize.scale = Float(scale)
-            resize.aspectRatio = 1
-            guard let large = resize.outputImage else { throw UpscaleError.failed }
+            var aiResult: CIImage?
+            if let ai = Enlarger.active.value {
+                aiResult = try? await AIEnlarger.shared.enlarge(image, with: ai, scaleTo: scale)
+            }
+            let plain: CIImage
+            if let aiResult {
+                plain = aiResult
+            } else {
+                let resize = CIFilter.lanczosScaleTransform()
+                resize.inputImage = image
+                resize.scale = Float(scale)
+                resize.aspectRatio = 1
+                guard let large = resize.outputImage else { throw UpscaleError.failed }
 
-            let sharpen = CIFilter.unsharpMask()
-            sharpen.inputImage = large
-            sharpen.radius = 2.0
-            sharpen.intensity = 0.6
-            guard let plain = sharpen.outputImage?.cropped(to: large.extent) else { throw UpscaleError.failed }
+                let sharpen = CIFilter.unsharpMask()
+                sharpen.inputImage = large
+                sharpen.radius = 2.0
+                sharpen.intensity = 0.6
+                guard let sharpened = sharpen.outputImage?.cropped(to: large.extent) else { throw UpscaleError.failed }
+                plain = sharpened
+            }
 
             // A touch of film grain hides the softness of a big enlargement and stops banding in smooth gradients.
             var grainy: CIImage?

@@ -184,3 +184,65 @@ struct SourcesGroup: View {
         }
     }
 }
+
+/// The optional AI enlarger: one download, switched on or off, removable.
+struct EnlargerGroup: View {
+    @EnvironmentObject var engine: Engine
+    @ObservedObject private var models = EnlargerModels.shared
+
+    private var choice: EnlargeModel { EnlargeModel(rawValue: engine.settings.enlargeModel) ?? .fast }
+
+    private var status: String {
+        switch models.state(for: choice) {
+        case .missing: return "Off. Pictures are enlarged the usual way."
+        case .downloading: return "Downloading, \(choice.sizeText)..."
+        case .preparing: return "Getting it ready for this Mac..."
+        case .installed:
+            return engine.settings.aiEnlarge
+                ? "On. New pictures are enlarged by AI, and 1080p pictures are used too."
+                : "Off. Pictures are enlarged the usual way."
+        case .failed(let message): return message
+        }
+    }
+
+    @ViewBuilder private var control: some View {
+        switch models.state(for: choice) {
+        case .missing, .failed:
+            Button("Download") { models.install(choice) }
+                .buttonStyle(PrimaryButtonStyle(compact: true))
+        case .downloading(let fraction):
+            HStack(spacing: 10) {
+                ProgressView(value: fraction).frame(width: 90)
+                Text("\(Int(fraction * 100))%").font(Typo.small).foregroundColor(Theme.text2)
+                Button("Cancel") { models.cancel(choice) }.buttonStyle(GhostButtonStyle())
+            }
+        case .preparing:
+            HStack(spacing: 8) {
+                ProgressView().controlSize(.small)
+                Text("Preparing").font(Typo.small).foregroundColor(Theme.text2)
+            }
+        case .installed:
+            HStack(spacing: 10) {
+                Toggle("", isOn: $engine.settings.aiEnlarge)
+                    .labelsHidden().toggleStyle(.switch).tint(Theme.orange)
+                Button("Remove") { models.remove(choice) }
+                    .buttonStyle(GhostButtonStyle())
+                    .tip("Deletes the download. Driftwall goes back to the usual enlarging")
+            }
+        }
+    }
+
+    var body: some View {
+        SettingsGroup(title: "AI enlarging") {
+            SettingsNote(text: "Optional. Downloads a small model once. It runs on this Mac and your pictures never leave it.",
+                         icon: "sparkles")
+            SettingRow(title: "Model", detail: choice.detail) {
+                GlassMenu(selection: $engine.settings.enlargeModel,
+                          options: EnlargeModel.allCases.map { ($0.rawValue, "\($0.title) · \($0.sizeText)") },
+                          width: 210)
+            }
+            Divider().overlay(Color.white.opacity(0.08))
+            SettingRow(title: "Enlarge with AI", detail: status) { control }
+        }
+    }
+}

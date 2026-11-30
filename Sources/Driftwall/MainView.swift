@@ -647,6 +647,7 @@ struct SettingsPage: View {
                 }
             }
 
+            EnlargerGroup()
             SourcesGroup()
             ShortcutsGroup()
             LearningGroup()
