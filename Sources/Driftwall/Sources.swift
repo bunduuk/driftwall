@@ -54,10 +54,16 @@ enum Sources {
     private struct UnsplashResponse: Decodable {
         struct Photo: Decodable {
             struct Urls: Decodable { let raw: String; let regular: String; let small: String }
+            struct User: Decodable {
+                struct Links: Decodable { let html: String }
+                let name: String
+                let links: Links
+            }
             let id: String
             let width: Int
             let height: Int
             let urls: Urls
+            let user: User?
         }
         let results: [Photo]
     }
@@ -151,7 +157,9 @@ enum Sources {
                 let full = $0.urls.raw + ($0.urls.raw.contains("?") ? "&" : "?") + "w=3840&q=85&fm=jpg&fit=max"
                 return Wallhaven.Item(id: "unsplash-\($0.id)", path: full, resolution: "\($0.width)x\($0.height)",
                                       favorites: 0, views: 0,
-                                      thumbs: Wallhaven.Thumbs(large: $0.urls.regular, small: $0.urls.small))
+                                      thumbs: Wallhaven.Thumbs(large: $0.urls.regular, small: $0.urls.small),
+                                      credit: $0.user?.name,
+                                      creditURL: $0.user.map { $0.links.html + "?utm_source=Driftwall&utm_medium=referral" })
             }
     }
 

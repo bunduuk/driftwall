@@ -11,6 +11,8 @@ enum Wallhaven {
         let favorites: Int
         let views: Int
         let thumbs: Thumbs
+        var credit: String? = nil        // photographer, when the source asks for it
+        var creditURL: String? = nil
     }
 
     struct Thumbs: Decodable {
@@ -99,7 +101,7 @@ enum Wallhaven {
 
     static func search(style: Style, page: Int = 1, colors: String? = nil, lenient: Bool = false) async throws -> [Item] {
         let options = combos(for: style, lenient: lenient)
-        let planKey = style.query + "|" + style.categories + "|" + (colors ?? "") + (lenient ? "|lenient" : "")
+        let planKey = style.query + "|" + style.categories + "|" + (colors ?? style.colour ?? "") + "|" + (style.exclude ?? "") + (lenient ? "|lenient" : "")
         if page > 1, let index = await gate.plan(for: planKey), index < options.count {
             return try await request(options[index].query, options[index].attempt, style, page, colors)
         }
@@ -113,6 +115,11 @@ enum Wallhaven {
         return []
     }
 
+    /// Words you asked to leave out, written the way Wallhaven expects ("-people").
+    private static func exclusions(of style: Style) -> [String] {
+        (style.exclude ?? "").lowercased().split(whereSeparator: { !$0.isLetter && !$0.isNumber }).prefix(6).map { "-" + $0 }
+    }
+
     /// Wallpapers Wallhaven considers similar to one you liked.
     static func similar(to id: String) async throws -> [Item] {
         let style = Style(id: "similar", name: "Similar", query: "like:\(id)", categories: "100", weight: 1)
@@ -122,7 +129,7 @@ enum Wallhaven {
     private static func request(_ query: String, _ attempt: Attempt, _ style: Style, _ page: Int, _ colors: String? = nil) async throws -> [Item] {
         var components = URLComponents(string: "https://wallhaven.cc/api/v1/search")!
         var items: [URLQueryItem] = [
-            URLQueryItem(name: "q", value: query),
+            URLQueryItem(name: "q", value: ([query] + exclusions(of: style)).joined(separator: " ")),
             URLQueryItem(name: "categories", value: style.categories),
             URLQueryItem(name: "purity", value: "100"),            // safe for work only
             URLQueryItem(name: "atleast", value: attempt.minResolution),
@@ -131,7 +138,7 @@ enum Wallhaven {
             URLQueryItem(name: "page", value: String(page)),
         ]
         if let range = attempt.range { items.append(URLQueryItem(name: "topRange", value: range)) }
-        if let colors { items.append(URLQueryItem(name: "colors", value: colors)) }
+        if let colour = colors ?? style.colour { items.append(URLQueryItem(name: "colors", value: colour)) }
         components.queryItems = items
 
         let key = components.url!.absoluteString
@@ -167,5 +174,28 @@ enum Wallhaven {
             throw WallhavenError.badStatus(http.statusCode)
         }
         return data
+    }
+}
+
+
+extension Wallhaven {
+    private struct TagsResponse: Decodable {
+        struct Inner: Decodable {
+            struct Tag: Decodable { let name: String }
+            let tags: [Tag]?
+        }
+        let data: Inner
+    }
+
+    /// The tags people gave one wallpaper. Empty if Wallhaven cannot be reached, so callers can simply carry on.
+    static func tags(of id: String) async -> [String] {
+        guard Net.isPlainID(id), let url = URL(string: "https://wallhaven.cc/api/v1/w/\(id)") else { return [] }
+        await gate.wait()
+        var request = URLRequest(url: url)
+        request.setValue("Driftwall/0.1", forHTTPHeaderField: "User-Agent")
+        guard let (data, response) = try? await Net.data(for: request, limit: 1_000_000),
+              (response as? HTTPURLResponse)?.statusCode == 200,
+              let decoded = try? JSONDecoder().decode(TagsResponse.self, from: data) else { return [] }
+        return (decoded.data.tags ?? []).map { $0.name }
     }
 }

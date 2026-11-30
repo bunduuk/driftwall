@@ -33,6 +33,11 @@ final class Engine: ObservableObject {
     private var lastWakeChange = Date.distantPast
     private var upscaling = false
     private var upscaleFailed = Set<String>()
+    private var dryCounts: [String: Int] = [:]          // times in a row a style found nothing new
+    private var lastAutoSwap = Date.distantPast
+    private var analysing = false
+    private var toneFailed = Set<String>()
+    private var logging = true                          // off while a change is being undone
 
     // MARK: - Displays and sharing
 
@@ -74,6 +79,7 @@ final class Engine: ObservableObject {
         ))
         saveLibrary()
         status = "Added a shared wallpaper"
+        Task { await analysePictures() }
         return true
     }
 
@@ -117,7 +123,7 @@ final class Engine: ObservableObject {
         }
         saveLibrary()
         status = added == 0 ? "No photos were added" : "Added \(added) photo\(added == 1 ? "" : "s")"
-        if added > 0 { Task { await upscaleSmallImports() } }
+        if added > 0 { Task { await upscaleSmallImports(); await analysePictures() } }
         return added
     }
 
@@ -169,7 +175,7 @@ final class Engine: ObservableObject {
         var seen = Set<String>()
         return (Style.starters.filter { !settings.removedStyles.contains($0.id) } + settings.customStyles).filter {
             seen.insert(wordKey($0.query)).inserted
-        }
+        }.map { styled($0) }
     }
 
     @discardableResult
@@ -185,12 +191,14 @@ final class Engine: ObservableObject {
         settings.customStyles.append(style)
         settings.enabledStyles.append(style.id)
         learnWords(from: cleanQuery, 0.8)
+        logChange(kind: "added", text: "Added \(style.displayName)", removed: nil, addedID: style.id)
         Task { await refillIfNeeded() }
         return style
     }
 
     /// Removes any style. Built-in ones are remembered as removed so they can be restored.
     func deleteStyle(_ style: Style) {
+        logChange(kind: "removed", text: "Removed \(style.displayName)", removed: style, addedID: nil)
         if style.isCustom {
             deleteCustomStyle(style)
         } else {
@@ -221,14 +229,15 @@ final class Engine: ObservableObject {
             Navigation.shared.showToast(reason.map { "\($0). Removed it." } ?? "Removed \(style.displayName)")
             return
         }
+        logging = false
         deleteStyle(style)
         let added = addCustomStyle(name: idea.name, query: idea.query)
+        logging = true
+        let changeID = logChange(kind: "swapped", text: "Swapped \(style.displayName) for \(idea.displayName)",
+                                 removed: style, addedID: added?.id)
         let text = reason.map { "\($0). Added \(idea.displayName) instead." } ?? "Swapped for \(idea.displayName)"
         Navigation.shared.showToast(text, undo: "Undo") {
-            Task { @MainActor in
-                if let added { Engine.shared.deleteStyle(added) }
-                Engine.shared.restoreStyle(style)
-            }
+            Task { @MainActor in Engine.shared.undoChange(id: changeID) }
         }
     }
 
@@ -241,6 +250,7 @@ final class Engine: ObservableObject {
 
     /// Brings back a style that was just removed (the Undo button).
     func restoreStyle(_ style: Style) {
+        settings.styleLog.removeAll { $0.removed?.id == style.id }
         if style.isCustom {
             if !settings.customStyles.contains(where: { $0.id == style.id }) { settings.customStyles.append(style) }
         } else {
@@ -298,10 +308,18 @@ final class Engine: ObservableObject {
         restartTimer()
         status = "Ready"
 
+        DistributedNotificationCenter.default().addObserver(
+            forName: Notification.Name("AppleInterfaceThemeChangedNotification"), object: nil, queue: .main
+        ) { [weak self] _ in
+            Task { @MainActor in self?.appearanceChanged() }
+        }
+
         Task {
             await refillIfNeeded()
             if currentID == nil { await next() }
             await upscaleSmallImports()
+            await analysePictures()
+            await backfillTags()
         }
     }
 
@@ -356,6 +374,7 @@ final class Engine: ObservableObject {
             for i in entries.indices where !entries[i].disliked { entries[i].timesShown = 0 }
             pool = entries.indices.filter { !entries[$0].disliked }
         }
+        pool = narrowed(pool)
         guard let index = pool.randomElement() else {
             guard allowRetry else { status = "No wallpapers available"; return }
             status = "Library is empty, fetching wallpapers"
@@ -414,6 +433,8 @@ final class Engine: ObservableObject {
         let nowLiked = !(entries[index].liked ?? false)
         entries[index].liked = nowLiked
         saveLibrary()
+        recordKept(styleID: entry.styleID, nowLiked ? 1 : -1)
+        learnTags(of: entry.id, adding: nowLiked)
         learn(styleID: entry.styleID, nowLiked ? 0.5 : -0.5)
         learnColor(of: entry, nowLiked ? 0.5 : -0.5)
         if nowLiked { Task { await fetchSimilar(to: entry) } }
@@ -476,7 +497,7 @@ final class Engine: ObservableObject {
                 ideas.append(Style(id: "idea-\(list[i])-\(list[j])", name: query.titleCased, query: query, categories: "100", weight: 2))
             }
         }
-        return Array(ideas.prefix(4))
+        return Array((tagIdeas() + colourIdeas() + ideas.prefix(4)).prefix(6))
     }
 
     /// Nudges how often a style appears. Own photos, art and shared ones are not styles, so they are skipped.
@@ -493,7 +514,7 @@ final class Engine: ObservableObject {
     func effectiveWeight(_ style: Style) -> Double {
         let base = Double(max(1, settings.weights[style.id] ?? style.weight))
         let bias = settings.learnFromLikes ? (settings.styleBias[style.id] ?? 0) : 0
-        return base * pow(1.35, bias)
+        return base * pow(1.35, bias) * tuneFactor(style)
     }
 
     /// Remembers the main colour of a wallpaper you liked (or disliked), off the main thread.
@@ -556,6 +577,7 @@ final class Engine: ObservableObject {
         entries[index].liked = false
         entries[index].bytes = 0
         saveLibrary()
+        recordSkipped(styleID: entry.styleID)
         if wasCurrent { Task { await next() } }
         replaceOne(styleID: entry.styleID)
     }
@@ -599,6 +621,7 @@ final class Engine: ObservableObject {
         guard let id = currentID, let index = entries.firstIndex(where: { $0.id == id }) else { return }
         entries[index].disliked = true
         saveLibrary()
+        recordSkipped(styleID: entries[index].styleID)
         learn(styleID: entries[index].styleID, -0.4)
         learnColor(of: entries[index], -0.4)
         let styleID = entries[index].styleID
@@ -668,7 +691,11 @@ final class Engine: ObservableObject {
         if item == nil && source != .wallhaven {
             item = try await findNew(style: style, color: color, source: .wallhaven)
         }
-        guard let item else { throw FetchError.noNewResults }
+        guard let item else {
+            noteDry(style)
+            throw FetchError.noNewResults
+        }
+        dryCounts[style.id] = nil
         try await add(item, style: style)
     }
 
@@ -682,7 +709,7 @@ final class Engine: ObservableObject {
                                                  pexelsKey: settings.pexelsKey, unsplashKey: settings.unsplashKey)
             let fresh = results.filter { !known.contains($0.id) }
             // The "saved by at least N people" bar only exists on Wallhaven.
-            let good = source == .wallhaven ? fresh.filter { $0.favorites >= settings.minFavorites } : fresh
+            let good = source == .wallhaven ? fresh.filter { $0.favorites >= (style.minSaves ?? settings.minFavorites) } : fresh
             if let pick = good.prefix(source == .wallhaven ? 5 : 12).randomElement() {
                 return pick
             }
@@ -753,13 +780,16 @@ final class Engine: ObservableObject {
             bytes: Images.fileSize(fileURL),
             timesShown: 0,
             disliked: false,
-            addedAt: Date()
+            addedAt: Date(),
+            credit: item.credit,
+            creditURL: item.creditURL
         )
         // Two downloads can finish together: keep only the first copy.
         // (Both wrote the same file, so it is left alone.)
         guard !entries.contains(where: { $0.id == entry.id }) else { return }
         entries.append(entry)
         saveLibrary()
+        Task { await analysePictures() }
     }
 
     // MARK: - Storage
@@ -811,5 +841,378 @@ final class Engine: ObservableObject {
 
     func openLibraryFolder() {
         NSWorkspace.shared.open(Store.images)
+    }
+}
+
+
+// MARK: - Styles: stats, tuning, tweaks, order, log
+
+extension Engine {
+    // How you treat each style
+
+    func recordKept(styleID: String, _ delta: Int) {
+        guard allStyles.contains(where: { $0.id == styleID }) else { return }
+        var stat = settings.styleStats[styleID] ?? StyleStat()
+        stat.kept = max(0, stat.kept + delta)
+        settings.styleStats[styleID] = stat
+    }
+
+    func recordSkipped(styleID: String) {
+        guard allStyles.contains(where: { $0.id == styleID }) else { return }
+        var stat = settings.styleStats[styleID] ?? StyleStat()
+        stat.skipped += 1
+        settings.styleStats[styleID] = stat
+    }
+
+    /// "You keep 8 in 10": only once there are enough pictures you have decided on.
+    func keepRate(for style: Style) -> (kept: Int, total: Int)? {
+        guard let stat = settings.styleStats[style.id] else { return nil }
+        let total = stat.kept + stat.skipped
+        return total >= 5 ? (stat.kept, total) : nil
+    }
+
+    /// 1 means no change. A style you keep nearly everything from shows more, one you keep little of shows less.
+    func tuneFactor(_ style: Style) -> Double {
+        guard settings.autoTune, let stat = settings.styleStats[style.id] else { return 1 }
+        let total = stat.kept + stat.skipped
+        guard total >= 4 else { return 1 }
+        let rate = Double(stat.kept + 1) / Double(total + 2)
+        return 0.7 + 0.6 * rate
+    }
+
+    /// A style you remove nearly every picture of, and never keep one.
+    func looksUnwanted(_ style: Style) -> Bool {
+        guard let stat = settings.styleStats[style.id] else { return false }
+        return stat.skipped >= 6 && stat.kept == 0
+    }
+
+    // Per-style settings
+
+    func styled(_ style: Style) -> Style {
+        guard let tweak = settings.styleTweaks[style.id], !tweak.isEmpty else { return style }
+        var copy = style
+        copy.exclude = tweak.exclude
+        copy.colour = tweak.colour
+        copy.minSaves = tweak.minSaves
+        copy.schedule = tweak.schedule
+        return copy
+    }
+
+    func setTweak(_ styleID: String, _ edit: (inout StyleTweak) -> Void) {
+        var tweak = settings.styleTweaks[styleID] ?? StyleTweak()
+        edit(&tweak)
+        if let words = tweak.exclude {
+            // Only plain words go into a search.
+            let clean = words.lowercased().split(whereSeparator: { !$0.isLetter && !$0.isNumber })
+                .prefix(6).map(String.init).joined(separator: " ")
+            tweak.exclude = clean.isEmpty ? nil : clean
+        }
+        settings.styleTweaks[styleID] = tweak.isEmpty ? nil : tweak
+        Upcoming.shared.refresh(styleID)
+    }
+
+    // Order and pins
+
+    /// Your styles with pinned ones first, then in the order you arranged them.
+    var orderedStyles: [Style] {
+        let all = allStyles
+        func position(_ style: Style) -> Int { settings.styleOrder.firstIndex(of: style.id) ?? Int.max }
+        let indexed = Array(all.enumerated())
+        let sorted = indexed.sorted { a, b in
+            let pa = settings.pinnedStyles.firstIndex(of: a.element.id)
+            let pb = settings.pinnedStyles.firstIndex(of: b.element.id)
+            switch (pa, pb) {
+            case let (x?, y?): return x < y
+            case (_?, nil): return true
+            case (nil, _?): return false
+            default:
+                let oa = position(a.element), ob = position(b.element)
+                return oa != ob ? oa < ob : a.offset < b.offset
+            }
+        }
+        return sorted.map { $0.element }
+    }
+
+    func isPinned(_ style: Style) -> Bool { settings.pinnedStyles.contains(style.id) }
+
+    func togglePin(_ style: Style) {
+        if let index = settings.pinnedStyles.firstIndex(of: style.id) {
+            settings.pinnedStyles.remove(at: index)
+        } else {
+            settings.pinnedStyles.append(style.id)
+        }
+    }
+
+    /// Moves a style one place up or down among the styles in its own group (pinned or not).
+    func move(_ style: Style, by step: Int) {
+        let list = orderedStyles
+        let pinned = isPinned(style)
+        var group = list.filter { isPinned($0) == pinned }.map { $0.id }
+        guard let index = group.firstIndex(of: style.id) else { return }
+        let target = index + step
+        guard group.indices.contains(target) else { return }
+        group.swapAt(index, target)
+        let others = list.filter { isPinned($0) != pinned }.map { $0.id }
+        let ordered = pinned ? group + others : others + group
+        settings.styleOrder = ordered
+        if pinned { settings.pinnedStyles = group }
+    }
+
+    // Recent changes
+
+    @discardableResult
+    func logChange(kind: String, text: String, removed: Style?, addedID: String?) -> String {
+        let id = UUID().uuidString
+        guard logging else { return id }
+        settings.styleLog.append(StyleChange(id: id, date: Date(), text: text, kind: kind, removed: removed, addedID: addedID))
+        settings.styleLog = Array(settings.styleLog.suffix(20))
+        return id
+    }
+
+    /// Changes from the last week that can still be undone, newest first.
+    var recentChanges: [StyleChange] {
+        let cutoff = Date().addingTimeInterval(-7 * 24 * 3600)
+        return settings.styleLog.filter { $0.date > cutoff }.sorted { $0.date > $1.date }
+    }
+
+    func undoChange(id: String) {
+        guard let change = settings.styleLog.first(where: { $0.id == id }) else { return }
+        logging = false
+        if let addedID = change.addedID, let added = allStyles.first(where: { $0.id == addedID }) {
+            deleteStyle(added)
+        }
+        if let removed = change.removed { restoreStyle(removed) }
+        logging = true
+        settings.styleLog.removeAll { $0.id == id }
+    }
+
+    // A style that keeps coming back empty
+
+    func noteDry(_ style: Style) {
+        dryCounts[style.id, default: 0] += 1
+        if (dryCounts[style.id] ?? 0) >= 2 {
+            dryCounts[style.id] = nil
+            autoSwapIfDry(style)
+        }
+    }
+
+    /// Replaces a style that has nothing new left. Never for a style you tuned yourself, and never more than one a minute.
+    func autoSwapIfDry(_ style: Style) {
+        guard settings.autoSwapDry,
+              allStyles.contains(where: { $0.id == style.id }),
+              settings.enabledStyles.contains(style.id),
+              settings.styleTweaks[style.id]?.isEmpty ?? true,
+              Date().timeIntervalSince(lastAutoSwap) > 60 else { return }
+        lastAutoSwap = Date()
+        swapStyle(style, because: "\(style.displayName) has nothing new left")
+    }
+
+    // Ideas from tags and colours
+
+    private static let skipTags: Set<String> = ["simple background", "digital art", "artwork", "render", "cgi", "wallpaper", "digital"]
+
+    private func cleanTag(_ raw: String) -> String? {
+        let tag = raw.lowercased().trimmingCharacters(in: .whitespaces)
+        guard tag.count >= 3, tag.count <= 24, !Self.skipTags.contains(tag),
+              tag.allSatisfy({ $0.isLetter || $0 == " " }),
+              tag.split(separator: " ").count <= 2 else { return nil }
+        return tag
+    }
+
+    func tagIdeas() -> [Style] {
+        let have = Set(allStyles.flatMap { $0.query.lowercased().split(separator: " ").map(String.init) })
+        let top = settings.tagBias.filter { $0.value >= 1 }.sorted { $0.value > $1.value }.map { $0.key }
+        var ideas: [Style] = []
+        for tag in top {
+            if have.contains(tag) || hasStyle(query: tag) { continue }
+            ideas.append(Style(id: "idea-tag-" + tag.replacingOccurrences(of: " ", with: "-"),
+                               name: tag.titleCased, query: tag, categories: "100", weight: 2))
+            if ideas.count == 2 { break }
+        }
+        return ideas
+    }
+
+    func colourIdeas() -> [Style] {
+        var counts: [String: Int] = [:]
+        for entry in entries where entry.liked == true && !entry.disliked {
+            if let hex = entry.tone { counts[Tones.family(ofHex: hex), default: 0] += 1 }
+        }
+        var ideas: [Style] = []
+        for (family, _) in counts.filter({ $0.value >= 2 }).sorted(by: { $0.value > $1.value }).prefix(2) {
+            let query: String
+            switch family {
+            case "dark": query = "dark moody"
+            case "light": query = "bright airy"
+            case "grey": query = "grey minimal"
+            default: query = "\(family) gradient"
+            }
+            if hasStyle(query: query) { continue }
+            ideas.append(Style(id: "idea-colour-" + family, name: query.titleCased, query: query, categories: "100", weight: 2))
+        }
+        return ideas
+    }
+
+    /// Why a suggestion was made, for the suggestion cards.
+    func ideaReason(for id: String) -> String? {
+        if id.hasPrefix("idea-tag-") { return "From the tags on pictures you kept" }
+        if id.hasPrefix("idea-colour-") { return "You keep a lot of \(id.dropFirst(12)) pictures" }
+        if id.hasPrefix("idea-") { return "Mixes words you like" }
+        return nil
+    }
+
+    /// Wallhaven tags of a picture you just hearted (or un-hearted), so what you keep shapes the suggestions.
+    func learnTags(of entryID: String, adding: Bool) {
+        guard settings.learnFromLikes, let entry = entries.first(where: { $0.id == entryID }) else { return }
+        if let tags = entry.tags {
+            applyTags(tags, adding ? 0.5 : -0.5)
+            return
+        }
+        guard adding, entry.sourceURL.hasPrefix("https://wallhaven.cc/w/") else { return }
+        Task {
+            let found = await Wallhaven.tags(of: entryID).compactMap { cleanTag($0) }
+            if let index = entries.firstIndex(where: { $0.id == entryID }) {
+                entries[index].tags = found
+                saveLibrary()
+            }
+            applyTags(found, 0.5)
+        }
+    }
+
+    private func applyTags(_ tags: [String], _ delta: Double) {
+        for tag in tags {
+            let value = (settings.tagBias[tag] ?? 0) + delta
+            settings.tagBias[tag] = min(4, max(-2, value))
+            if settings.tagBias[tag] == 0 { settings.tagBias[tag] = nil }
+        }
+    }
+
+    /// Looks up tags for pictures hearted before this existed. A few at a time, politely.
+    func backfillTags() async {
+        guard settings.learnFromLikes else { return }
+        let todo = entries.filter {
+            $0.liked == true && $0.tags == nil && $0.sourceURL.hasPrefix("https://wallhaven.cc/w/")
+        }.prefix(8).map { $0.id }
+        for id in todo {
+            let found = await Wallhaven.tags(of: id).compactMap { cleanTag($0) }
+            if let index = entries.firstIndex(where: { $0.id == id }) {
+                entries[index].tags = found
+                applyTags(found, 0.5)
+            }
+        }
+        if !todo.isEmpty { saveLibrary() }
+    }
+
+    // MARK: - Colour, brightness, and choosing what fits now
+
+    /// Works out the main colour and brightness of each picture once, off the main thread.
+    func analysePictures() async {
+        guard !analysing else { return }
+        analysing = true
+        defer { analysing = false }
+        var done = 0
+        while let entry = entries.first(where: { !$0.disliked && ($0.tone == nil || $0.luma == nil) && !toneFailed.contains($0.id) }) {
+            let file = url(for: entry)
+            let result: (String, Double)? = await Task.detached(priority: .utility) { () -> (String, Double)? in
+                guard let hex = WallColors.dominant(of: file), let luma = Tones.luma(of: file) else { return nil }
+                return (hex, luma)
+            }.value
+            if let result, let index = entries.firstIndex(where: { $0.id == entry.id }) {
+                entries[index].tone = result.0
+                entries[index].luma = result.1
+            } else {
+                toneFailed.insert(entry.id)
+            }
+            done += 1
+            if done % 25 == 0 { Store.save(entries, to: "library.json") }
+        }
+        if done > 0 { Store.save(entries, to: "library.json") }
+    }
+
+    static var systemIsDark: Bool { UserDefaults.standard.string(forKey: "AppleInterfaceStyle") == "Dark" }
+
+    static var isDaytime: Bool {
+        let hour = Calendar.current.component(.hour, from: Date())
+        return hour >= 7 && hour < 19
+    }
+
+    static func scheduleMatches(_ schedule: String) -> Bool {
+        switch schedule {
+        case "day": return isDaytime
+        case "night": return !isDaytime
+        case "light": return !systemIsDark
+        case "dark": return systemIsDark
+        default: return true
+        }
+    }
+
+    func styleIsActiveNow(_ styleID: String) -> Bool {
+        guard let schedule = allStyles.first(where: { $0.id == styleID })?.schedule else { return true }
+        return Self.scheduleMatches(schedule)
+    }
+
+    /// Prefers wallpapers that fit now: the collection you chose, styles meant for this time,
+    /// and pictures that suit Light or Dark mode, or day or night. If nothing fits, nothing is excluded.
+    func narrowed(_ pool: [Int]) -> [Int] {
+        var result = pool
+        if let id = settings.playCollection, settings.collections.contains(where: { $0.id == id }) {
+            let inside = result.filter { entries[$0].collections?.contains(id) == true }
+            if !inside.isEmpty { result = inside }
+        }
+        let timely = result.filter { styleIsActiveNow(entries[$0].styleID) }
+        if !timely.isEmpty { result = timely }
+        if settings.matchMode != "off" {
+            let wantDark = settings.matchMode == "appearance" ? Self.systemIsDark : !Self.isDaytime
+            let matching = result.filter { index in
+                guard let luma = entries[index].luma else { return false }
+                return wantDark ? luma < 0.42 : luma >= 0.38
+            }
+            if !matching.isEmpty { result = matching }
+        }
+        return result
+    }
+
+    func appearanceChanged() {
+        guard settings.matchMode == "appearance", !settings.paused else { return }
+        Task {
+            try? await Task.sleep(nanoseconds: 1_500_000_000)
+            await next()
+        }
+    }
+
+    // MARK: - Collections
+
+    func addCollection(named name: String) -> WallCollection? {
+        let clean = name.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !clean.isEmpty, clean.count <= 40,
+              !settings.collections.contains(where: { $0.name.caseInsensitiveCompare(clean) == .orderedSame }) else { return nil }
+        let collection = WallCollection(id: UUID().uuidString, name: clean)
+        settings.collections.append(collection)
+        return collection
+    }
+
+    func deleteCollection(_ collection: WallCollection) {
+        settings.collections.removeAll { $0.id == collection.id }
+        if settings.playCollection == collection.id { settings.playCollection = nil }
+        for index in entries.indices where entries[index].collections?.contains(collection.id) == true {
+            entries[index].collections?.removeAll { $0 == collection.id }
+        }
+        Store.save(entries, to: "library.json")
+    }
+
+    func toggle(_ entry: LibraryEntry, in collection: WallCollection) {
+        guard let index = entries.firstIndex(where: { $0.id == entry.id }) else { return }
+        var list = entries[index].collections ?? []
+        if let at = list.firstIndex(of: collection.id) { list.remove(at: at) } else { list.append(collection.id) }
+        entries[index].collections = list.isEmpty ? nil : list
+        Store.save(entries, to: "library.json")
+    }
+}
+
+extension Engine {
+    /// Takes styles out without logging it, for the Undo on a starter pack.
+    func removeStylesQuietly(_ styles: [Style]) {
+        let ids = Set(styles.map { $0.id })
+        settings.styleLog.removeAll { ids.contains($0.addedID ?? "") }
+        for style in styles where style.isCustom { deleteCustomStyle(style) }
     }
 }

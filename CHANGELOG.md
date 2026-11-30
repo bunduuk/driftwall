@@ -1,5 +1,19 @@
 # Changelog
 
+## 0.1.4
+
+- Styles: each row now shows the pictures that are coming next, not ones you already have. Press a row for a side panel with the same preview, how often it runs, its own filters, when it runs, and Pin, Move, Share and Remove
+- Styles: self-tuning "How often". Styles whose pictures you keep appear more, ones you skip appear less (switch in Settings)
+- Styles: a style that has run dry is swapped before it empties your options, with Undo. A strip of recent changes also has Undo
+- Styles: per-style filters (leave out words, colour, fewest saves) and a schedule: always, day, night, Light mode or Dark mode
+- Styles: suggestions come from the tags and colours of pictures you keep, shown as cards with a look at what they bring
+- Styles: starter packs, plus pin and reorder
+- Household: share a style (words and filters only, no pictures), and a switch to add shared wallpapers automatically
+- Library: collections, a colour filter, and an option to only change to wallpapers in one collection
+- Settings: Match the light picks brighter wallpapers in Light mode or by day, darker ones in Dark mode or at night
+- Free AI pictures: the logo in the corner is cropped off
+- Every wallpaper shows where it came from, with a link to the original page and photographer credit for Unsplash
+
 ## 0.1.3
 
 - Styles page redesigned: a bar showing how your picks are split between styles, filter chips (All, On, Off, Mine) and search, styles you have switched off tucked into a Paused group, and the share each style gets shown on its row
@@ -7,8 +21,6 @@
 - Styles: the add box groups its ideas into Look and Subject
 - AI wallpapers: the setup panel is tidier, with a short description and numbered steps that fold away once your key is in
 - Removed the "Added from previews" status line and the extra "Open" label
-
-## 0.1.3
 
 - Styles: when a style has nothing new left, Driftwall replaces it with an idea based on what you like and offers Undo. It never suggests the old idea again, and never swaps when a network problem is the cause
 - Swap for another idea now also offers Undo

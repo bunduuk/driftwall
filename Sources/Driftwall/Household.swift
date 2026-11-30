@@ -16,6 +16,20 @@ struct SharedWallpaper: Codable, Identifiable, Hashable {
 
 /// "I have this one." Written by the person who received a share, so the sender can
 /// take the picture out of the shared folder and free the space.
+/// A style one household member shared: its words and settings, never any pictures.
+struct SharedStyle: Codable, Identifiable, Hashable {
+    let id: String
+    let from: String
+    let fromID: String
+    let name: String
+    let query: String
+    var exclude: String?
+    var colour: String?
+    var minSaves: Int?
+    var schedule: String?
+    let sharedAt: Date
+}
+
 struct ShareAck: Codable {
     let id: String
     let by: String
@@ -51,6 +65,7 @@ final class Household: NSObject, ObservableObject, UNUserNotificationCenterDeleg
     static let shared = Household()
 
     @Published var incoming: [SharedWallpaper] = []   // shared by others, not handled yet
+    @Published var incomingStyles: [SharedStyle] = [] // styles shared by others, not handled yet
     @Published var mine: [SharedWallpaper] = []       // shared by you, still in the folder
     @Published var members: [String] = []             // the other people
     @Published var found: URL?                        // a household folder waiting in iCloud Drive
@@ -64,6 +79,7 @@ final class Household: NSObject, ObservableObject, UNUserNotificationCenterDeleg
         Task { @MainActor in self?.scan() }
     }
     private var notified = Set<String>()
+    private var autoAdding = false
     private var engine: Engine { Engine.shared }
     private let fm = FileManager.default
 
@@ -332,6 +348,8 @@ final class Household: NSObject, ObservableObject, UNUserNotificationCenterDeleg
             members = []
             incoming = readyInbox()
             announce(incoming)
+            autoAddIfWanted(incoming)
+            incomingStyles = []
             lookForHousehold()
             return
         }
@@ -342,6 +360,8 @@ final class Household: NSObject, ObservableObject, UNUserNotificationCenterDeleg
             members = []
             incoming = readyInbox()
             announce(incoming)
+            autoAddIfWanted(incoming)
+            incomingStyles = []
             return
         }
         ensureMember(in: root)
@@ -440,6 +460,8 @@ final class Household: NSObject, ObservableObject, UNUserNotificationCenterDeleg
         let all = (ready + readyInbox()).sorted { $0.sharedAt > $1.sharedAt }
         incoming = all
         announce(all)
+        autoAddIfWanted(all)
+        scanStyles(in: root)
     }
 
     /// Banners for shares you have not been told about. Each is announced once.
@@ -512,6 +534,14 @@ final class Household: NSObject, ObservableObject, UNUserNotificationCenterDeleg
     }
 
     private func handled(_ id: String) -> Bool { engine.settings.handledShares.contains(id) }
+
+    /// With the switch on in Devices, what your household shares goes straight into your library.
+    private func autoAddIfWanted(_ items: [SharedWallpaper]) {
+        guard engine.settings.autoAddShared, !autoAdding, !items.isEmpty else { return }
+        autoAdding = true
+        for item in items where !handled(item.id) { accept(item) }
+        autoAdding = false
+    }
 
     /// Tells the sender "I have it", so they can clear it out of the shared folder.
     private func writeAck(_ shareID: String) {
@@ -638,5 +668,83 @@ final class Household: NSObject, ObservableObject, UNUserNotificationCenterDeleg
                                             willPresent notification: UNNotification,
                                             withCompletionHandler completionHandler: @escaping (UNNotificationPresentationOptions) -> Void) {
         completionHandler([.banner, .sound])
+    }
+}
+
+
+// MARK: - Sharing styles
+
+extension Household {
+    /// Sends one style (its words and settings, no pictures) to everyone in the household.
+    func shareStyle(_ style: Style) {
+        guard let root = folderURL else {
+            Navigation.shared.showToast("Set up a household in Devices first")
+            return
+        }
+        ensureMember(in: root)
+        let dir = memberDir(root, engine.settings.deviceID)
+        let id = UUID().uuidString
+        let item = SharedStyle(id: id, from: engine.settings.deviceName, fromID: engine.settings.deviceID,
+                               name: style.name, query: style.query, exclude: style.exclude, colour: style.colour,
+                               minSaves: style.minSaves, schedule: style.schedule, sharedAt: Date())
+        do {
+            try encoder.encode(item).write(to: dir.appendingPathComponent("style-\(id).json"), options: .atomic)
+            Navigation.shared.showToast("Shared \(style.displayName) with your household")
+        } catch {
+            Navigation.shared.showToast("Could not share the style. Is the folder still there?")
+        }
+    }
+
+    /// Finds styles others shared. Your own are tidied away after 30 days.
+    func scanStyles(in root: URL) {
+        let cutoff = Date().addingTimeInterval(-30 * 24 * 3600)
+        let dirs = (try? fm.contentsOfDirectory(at: membersDir(root), includingPropertiesForKeys: nil)) ?? []
+        var found: [SharedStyle] = []
+        for dir in dirs {
+            let memberID = dir.lastPathComponent
+            let files = (try? fm.contentsOfDirectory(at: dir, includingPropertiesForKeys: nil)) ?? []
+            for url in files where url.lastPathComponent.hasPrefix("style-") && url.pathExtension == "json" {
+                guard let data = try? Data(contentsOf: url),
+                      let item = try? decoder.decode(SharedStyle.self, from: data),
+                      Net.isPlainID(item.id), item.fromID == memberID else { continue }
+                if memberID == engine.settings.deviceID {
+                    if item.sharedAt < cutoff { try? fm.removeItem(at: url) }
+                } else if !engine.settings.handledShares.contains(item.id) {
+                    found.append(item)
+                }
+            }
+        }
+        incomingStyles = found.sorted { $0.sharedAt > $1.sharedAt }
+        let fresh = found.filter { !notified.contains($0.id) }
+        for item in fresh { notified.insert(item.id) }
+        if let first = fresh.first, engine.settings.shareNotifications {
+            Navigation.shared.showToast("\(first.from) shared a style: \(Self.plainWords(first.name, max: 40))")
+        }
+    }
+
+    /// Anyone who can open the folder can write to it, so only plain words are used.
+    static func plainWords(_ text: String, max: Int) -> String {
+        let kept = text.filter { $0.isLetter || $0.isNumber || $0 == " " || $0 == "-" }
+        return String(kept.prefix(max)).trimmingCharacters(in: .whitespaces)
+    }
+
+    func acceptStyle(_ item: SharedStyle) {
+        engine.settings.handledShares.append(item.id)
+        incomingStyles.removeAll { $0.id == item.id }
+        let name = Self.plainWords(item.name, max: 40)
+        let query = Self.plainWords(item.query, max: 60)
+        guard let style = engine.addCustomStyle(name: name, query: query) else { return }
+        engine.setTweak(style.id) { tweak in
+            tweak.exclude = item.exclude.map { Self.plainWords($0, max: 60) }
+            if let colour = item.colour, WallColors.hexes.contains(colour) { tweak.colour = colour }
+            if let saves = item.minSaves { tweak.minSaves = min(2000, max(0, saves)) }
+            if let schedule = item.schedule, ["day", "night", "light", "dark"].contains(schedule) { tweak.schedule = schedule }
+        }
+        Navigation.shared.showToast("Added \(style.displayName)")
+    }
+
+    func dismissStyle(_ item: SharedStyle) {
+        engine.settings.handledShares.append(item.id)
+        incomingStyles.removeAll { $0.id == item.id }
     }
 }

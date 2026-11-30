@@ -271,8 +271,9 @@ private struct PanelAction: View {
 
 struct StylesPage: View {
     @EnvironmentObject var engine: Engine
+    @ObservedObject private var household = Household.shared
     @State private var words = ""
-    @State private var openID: String?
+    @State private var detailID: String?
     @State private var ideaOrder: [String] = []
     @State private var search = ""
     @State private var filter = StyleFilter.all
@@ -296,9 +297,14 @@ struct StylesPage: View {
     private func isOn(_ style: Style) -> Bool { engine.settings.enabledStyles.contains(style.id) }
     private func weightOf(_ style: Style) -> Int { engine.settings.weights[style.id] ?? style.weight }
 
+    private var detailStyle: Style? {
+        guard let id = detailID else { return nil }
+        return engine.allStyles.first { $0.id == id }
+    }
+
     /// Every style that is switched on, with its share of the picks (they add up to 1).
     private var mixParts: [(style: Style, share: Double)] {
-        let on = engine.allStyles.filter { isOn($0) }
+        let on = engine.orderedStyles.filter { isOn($0) }
         let total = Double(on.reduce(0) { $0 + weightOf($1) })
         guard total > 0 else { return [] }
         return on.map { ($0, Double(weightOf($0)) / total) }
@@ -306,8 +312,8 @@ struct StylesPage: View {
 
     private var searched: [Style] {
         let text = search.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !text.isEmpty else { return engine.allStyles }
-        return engine.allStyles.filter {
+        guard !text.isEmpty else { return engine.orderedStyles }
+        return engine.orderedStyles.filter {
             $0.displayName.localizedCaseInsensitiveContains(text) || $0.query.localizedCaseInsensitiveContains(text)
         }
     }
@@ -326,9 +332,9 @@ struct StylesPage: View {
 
     @ViewBuilder
     private func row(_ style: Style, share: Double?) -> some View {
-        StyleRow(style: style, isOpen: openID == style.id, share: share) {
+        StyleRow(style: style, isOpen: detailID == style.id, share: share) {
             withAnimation(.spring(response: 0.4, dampingFraction: 0.86)) {
-                openID = openID == style.id ? nil : style.id
+                detailID = detailID == style.id ? nil : style.id
             }
         }
         .transition(.opacity.combined(with: .scale(scale: 0.97)))
@@ -364,160 +370,214 @@ struct StylesPage: View {
         words = ""
     }
 
-    var body: some View {
-        PageScaffold {
-            PageHeader(title: "Styles", subtitle: "What your wallpapers are about. Tap a style to see it and set how often it appears.")
-
-            // Add: one box, the name comes from the words.
-            VStack(alignment: .leading, spacing: 12) {
-                HStack(spacing: 10) {
-                    GlassTextField(placeholder: "Add a style: a few words, like forest fog dark", text: $words)
-                    Button("Add") { addTyped() }
-                        .buttonStyle(PrimaryButtonStyle())
-                        .disabled(!canAdd)
-                }
-                Text("LOOK").font(Typo.label).foregroundColor(Theme.text3).tracking(1)
-                FlowLayout(spacing: 8) {
-                    ForEach(Self.lookTags, id: \.self) { tag in
-                        HashtagChip(tag: tag, selected: queryWords.contains(tag)) { toggleTag(tag) }
-                    }
-                }
-                Text("SUBJECT").font(Typo.label).foregroundColor(Theme.text3).tracking(1)
-                FlowLayout(spacing: 8) {
-                    ForEach(Self.subjectTags, id: \.self) { tag in
-                        HashtagChip(tag: tag, selected: queryWords.contains(tag)) { toggleTag(tag) }
-                    }
-                }
-            }
-            .card()
-
-            // Your styles: the mix at a glance, a filter, then one light row each.
-            // Previews only load for the one you open.
-            VStack(alignment: .leading, spacing: 12) {
-                SectionTitle(text: "Your styles (\(engine.allStyles.count))")
-
-                if mixParts.count > 1 {
-                    MixBar(parts: mixParts)
-                        .card(padding: 14)
-                }
-
-                if engine.allStyles.count > 4 {
-                    HStack(spacing: 8) {
-                        ForEach(StyleFilter.allCases) { option in
-                            FilterChip(title: option.rawValue, selected: filter == option) {
-                                withAnimation(.easeOut(duration: 0.2)) { filter = option }
-                            }
-                        }
-                        Spacer(minLength: 12)
-                        GlassTextField(placeholder: "Search styles", text: $search)
-                            .frame(maxWidth: 220)
-                    }
-                }
-
-                VStack(spacing: 10) {
-                    if grouped {
-                        let on = engine.allStyles.filter { isOn($0) }
-                        let paused = engine.allStyles.filter { !isOn($0) }
-                        let shares = Dictionary(mixParts.map { ($0.style.id, $0.share) }, uniquingKeysWith: { first, _ in first })
-                        ForEach(on) { style in row(style, share: shares[style.id]) }
-                        if !paused.isEmpty {
-                            Button {
-                                withAnimation(.spring(response: 0.4, dampingFraction: 0.86)) { showPaused.toggle() }
-                            } label: {
-                                HStack(spacing: 8) {
-                                    Image(systemName: showPaused ? "chevron.down" : "chevron.right")
-                                        .font(.system(size: 11, weight: .semibold))
-                                    Text("Paused (\(paused.count))").font(Typo.bodyStrong)
-                                    Text("Switched off, so they are not used")
-                                        .font(Typo.small).foregroundColor(Theme.text3)
-                                    Spacer()
-                                }
-                                .foregroundColor(Theme.text2)
-                                .padding(.vertical, 6)
-                                .contentShape(Rectangle())
-                            }
-                            .buttonStyle(.plain)
-                            if showPaused {
-                                ForEach(paused) { style in row(style, share: nil) }
-                            }
-                        }
-                    } else {
-                        let shares = Dictionary(mixParts.map { ($0.style.id, $0.share) }, uniquingKeysWith: { first, _ in first })
-                        ForEach(filtered) { style in row(style, share: shares[style.id]) }
-                        if filtered.isEmpty {
-                            Text("No styles match.").font(Typo.small).foregroundColor(Theme.text2)
-                                .frame(maxWidth: .infinity, minHeight: 60)
-                        }
-                    }
-                }
-                .animation(.spring(response: 0.45, dampingFraction: 0.85), value: engine.allStyles.map { $0.id })
-
-                if !engine.settings.removedStyles.isEmpty {
-                    Button("Restore removed styles (\(engine.settings.removedStyles.count))") {
-                        withAnimation { engine.restoreRemovedStyles() }
-                    }
-                    .buttonStyle(GhostButtonStyle())
-                }
-            }
-
-            // Suggestions: small chips, no pictures to load.
-            VStack(alignment: .leading, spacing: 12) {
-                HStack {
-                    SectionTitle(text: "Suggested for you")
-                    Spacer()
-                    Button {
-                        withAnimation(.easeOut(duration: 0.2)) { ideaOrder = Style.examples.map { $0.id }.shuffled() }
-                    } label: {
-                        Label("Refresh", systemImage: "arrow.clockwise")
-                    }
-                    .buttonStyle(GhostButtonStyle())
-                    .tip("Show different suggestions")
-                }
-                if engine.hasLearnedWords {
-                    Text("Ordered by what you like. The more you heart and dismiss, the better it gets.")
-                        .font(Typo.small).foregroundColor(Theme.text2)
-                }
-                if ideas.isEmpty {
-                    Button("Bring back dismissed suggestions") {
-                        withAnimation { engine.settings.dismissedIdeas = [] }
-                    }
-                    .buttonStyle(GhostButtonStyle())
-                } else {
-                    FlowLayout(spacing: 10) {
-                        ForEach(ideas) { idea in
-                            HStack(spacing: 10) {
-                                Text(idea.displayName).font(.system(size: 13, weight: .medium))
-                                Button { engine.addCustomStyle(name: idea.name, query: idea.query) } label: {
-                                    Image(systemName: "plus")
-                                }
-                                .buttonStyle(.plain)
-                                .tip("Add this style")
-                                Button {
-                                    withAnimation(.spring(response: 0.4, dampingFraction: 0.85)) {
-                                        engine.settings.dismissedIdeas.append(idea.id)
-                                        engine.learnWords(from: idea.query, -0.6)
-                                    }
-                                } label: {
-                                    Image(systemName: "xmark")
-                                }
-                                .buttonStyle(.plain)
-                                .foregroundColor(Theme.text3)
-                                .tip("Not for me")
-                            }
-                            .padding(.horizontal, 14).padding(.vertical, 8)
-                            .background(Color.white.opacity(0.1), in: Capsule())
-                            .transition(.opacity.combined(with: .scale(scale: 0.9)))
-                        }
-                    }
-                    .animation(.spring(response: 0.4, dampingFraction: 0.85), value: ideas.map { $0.id })
-                }
-            }
-            .onAppear {
-                if ideaOrder.isEmpty { ideaOrder = Style.examples.map { $0.id }.shuffled() }
-            }
+    private func addPack(_ pack: StylePack) {
+        var added: [Style] = []
+        for item in pack.styles where !engine.hasStyle(query: item.query) {
+            if let style = engine.addCustomStyle(name: item.name, query: item.query) { added.append(style) }
+        }
+        if added.isEmpty {
+            Navigation.shared.showToast("You already have all of these")
+            return
+        }
+        let count = added.count
+        Navigation.shared.showToast("Added \(count) style\(count == 1 ? "" : "s") from \(pack.name)", undo: "Undo") {
+            Task { @MainActor in Engine.shared.removeStylesQuietly(added) }
         }
     }
+
+    var body: some View {
+        ZStack(alignment: .topTrailing) {
+            PageScaffold {
+                PageHeader(title: "Styles", subtitle: "What your wallpapers are about. Pick a style to see what it brings next and change how it works.")
+
+                // Styles someone in your household shared.
+                if !household.incomingStyles.isEmpty {
+                    VStack(alignment: .leading, spacing: 10) {
+                        SectionTitle(text: "Shared with you")
+                        ForEach(household.incomingStyles) { item in
+                            HStack(spacing: 12) {
+                                VStack(alignment: .leading, spacing: 2) {
+                                    Text(verbatim: Household.plainWords(item.name, max: 40).titleCased).font(Typo.bodyStrong)
+                                    Text(verbatim: "\(Household.plainWords(item.from, max: 30)) shared this style · \(Household.plainWords(item.query, max: 60))")
+                                        .font(Typo.small).foregroundColor(Theme.text2).lineLimit(1)
+                                }
+                                Spacer()
+                                Button("Add") { withAnimation { household.acceptStyle(item) } }
+                                    .buttonStyle(PrimaryButtonStyle(compact: true))
+                                Button("Not now") { withAnimation { household.dismissStyle(item) } }
+                                    .buttonStyle(GhostButtonStyle())
+                            }
+                        }
+                    }
+                    .card()
+                }
+
+                // Add: one box, the name comes from the words.
+                VStack(alignment: .leading, spacing: 12) {
+                    HStack(spacing: 10) {
+                        GlassTextField(placeholder: "Add a style: a few words, like forest fog dark", text: $words)
+                        Button("Add") { addTyped() }
+                            .buttonStyle(PrimaryButtonStyle())
+                            .disabled(!canAdd)
+                    }
+                    Text("LOOK").font(Typo.label).foregroundColor(Theme.text3).tracking(1)
+                    FlowLayout(spacing: 8) {
+                        ForEach(Self.lookTags, id: \.self) { tag in
+                            HashtagChip(tag: tag, selected: queryWords.contains(tag)) { toggleTag(tag) }
+                        }
+                    }
+                    Text("SUBJECT").font(Typo.label).foregroundColor(Theme.text3).tracking(1)
+                    FlowLayout(spacing: 8) {
+                        ForEach(Self.subjectTags, id: \.self) { tag in
+                            HashtagChip(tag: tag, selected: queryWords.contains(tag)) { toggleTag(tag) }
+                        }
+                    }
+                    Text("STARTER PACKS").font(Typo.label).foregroundColor(Theme.text3).tracking(1)
+                    FlowLayout(spacing: 8) {
+                        ForEach(StylePack.all) { pack in
+                            Button { addPack(pack) } label: {
+                                Text(pack.name)
+                                    .font(.system(size: 13, weight: .medium))
+                                    .foregroundColor(.white)
+                                    .padding(.horizontal, 12).padding(.vertical, 6)
+                                    .background(Color.white.opacity(0.1), in: Capsule())
+                            }
+                            .buttonStyle(.plain)
+                            .tip("\(pack.detail). Adds the ones you do not have")
+                        }
+                    }
+                }
+                .card()
+
+                // Your styles: the mix at a glance, recent changes, a filter, then one light row each.
+                VStack(alignment: .leading, spacing: 12) {
+                    SectionTitle(text: "Your styles (\(engine.allStyles.count))")
+
+                    if mixParts.count > 1 {
+                        MixBar(parts: mixParts)
+                            .card(padding: 14)
+                    }
+
+                    RecentChanges()
+
+                    if engine.allStyles.count > 4 {
+                        HStack(spacing: 8) {
+                            ForEach(StyleFilter.allCases) { option in
+                                FilterChip(title: option.rawValue, selected: filter == option) {
+                                    withAnimation(.easeOut(duration: 0.2)) { filter = option }
+                                }
+                            }
+                            Spacer(minLength: 12)
+                            GlassTextField(placeholder: "Search styles", text: $search)
+                                .frame(maxWidth: 220)
+                        }
+                    }
+
+                    VStack(spacing: 10) {
+                        let shares = Dictionary(mixParts.map { ($0.style.id, $0.share) }, uniquingKeysWith: { first, _ in first })
+                        if grouped {
+                            let on = engine.orderedStyles.filter { isOn($0) }
+                            let paused = engine.orderedStyles.filter { !isOn($0) }
+                            ForEach(on) { style in row(style, share: shares[style.id]) }
+                            if !paused.isEmpty {
+                                Button {
+                                    withAnimation(.spring(response: 0.4, dampingFraction: 0.86)) { showPaused.toggle() }
+                                } label: {
+                                    HStack(spacing: 8) {
+                                        Image(systemName: showPaused ? "chevron.down" : "chevron.right")
+                                            .font(.system(size: 11, weight: .semibold))
+                                        Text("Paused (\(paused.count))").font(Typo.bodyStrong)
+                                        Text("Switched off, so they are not used")
+                                            .font(Typo.small).foregroundColor(Theme.text3)
+                                        Spacer()
+                                    }
+                                    .foregroundColor(Theme.text2)
+                                    .padding(.vertical, 6)
+                                    .contentShape(Rectangle())
+                                }
+                                .buttonStyle(.plain)
+                                if showPaused {
+                                    ForEach(paused) { style in row(style, share: nil) }
+                                }
+                            }
+                        } else {
+                            ForEach(filtered) { style in row(style, share: shares[style.id]) }
+                            if filtered.isEmpty {
+                                Text("No styles match.").font(Typo.small).foregroundColor(Theme.text2)
+                                    .frame(maxWidth: .infinity, minHeight: 60)
+                            }
+                        }
+                    }
+                    .animation(.spring(response: 0.45, dampingFraction: 0.85), value: engine.orderedStyles.map { $0.id })
+
+                    if !engine.settings.removedStyles.isEmpty {
+                        Button("Restore removed styles (\(engine.settings.removedStyles.count))") {
+                            withAnimation { engine.restoreRemovedStyles() }
+                        }
+                        .buttonStyle(GhostButtonStyle())
+                    }
+                }
+
+                // Suggestions: cards with a look at what each would bring.
+                VStack(alignment: .leading, spacing: 12) {
+                    HStack {
+                        SectionTitle(text: "Suggested for you")
+                        Spacer()
+                        Button {
+                            withAnimation(.easeOut(duration: 0.2)) { ideaOrder = Style.examples.map { $0.id }.shuffled() }
+                        } label: {
+                            Label("Refresh", systemImage: "arrow.clockwise")
+                        }
+                        .buttonStyle(GhostButtonStyle())
+                        .tip("Show different suggestions")
+                    }
+                    if engine.hasLearnedWords {
+                        Text("Ordered by what you like, and by the tags and colours of pictures you keep.")
+                            .font(Typo.small).foregroundColor(Theme.text2)
+                    }
+                    if ideas.isEmpty {
+                        Button("Bring back dismissed suggestions") {
+                            withAnimation { engine.settings.dismissedIdeas = [] }
+                        }
+                        .buttonStyle(GhostButtonStyle())
+                    } else {
+                        LazyVGrid(columns: [GridItem(.adaptive(minimum: 250), spacing: 12)], spacing: 12) {
+                            ForEach(ideas) { idea in
+                                IdeaCard(
+                                    idea: idea,
+                                    reason: engine.ideaReason(for: idea.id),
+                                    onAdd: { withAnimation { _ = engine.addCustomStyle(name: idea.name, query: idea.query) } },
+                                    onDismiss: {
+                                        withAnimation(.spring(response: 0.4, dampingFraction: 0.85)) {
+                                            engine.settings.dismissedIdeas.append(idea.id)
+                                            engine.learnWords(from: idea.query, -0.6)
+                                        }
+                                    })
+                                .transition(.opacity.combined(with: .scale(scale: 0.95)))
+                            }
+                        }
+                        .animation(.spring(response: 0.4, dampingFraction: 0.85), value: ideas.map { $0.id })
+                    }
+                }
+                .onAppear {
+                    if ideaOrder.isEmpty { ideaOrder = Style.examples.map { $0.id }.shuffled() }
+                }
+            }
+            .padding(.trailing, detailStyle == nil ? 0 : 424)
+
+            if let style = detailStyle {
+                StyleDetailPanel(style: style) {
+                    withAnimation(.spring(response: 0.4, dampingFraction: 0.88)) { detailID = nil }
+                }
+                .id(style.id)
+                .padding(.trailing, 16).padding(.top, 8).padding(.bottom, 16)
+                .transition(.move(edge: .trailing).combined(with: .opacity))
+            }
+        }
+        .animation(.spring(response: 0.4, dampingFraction: 0.88), value: detailID)
+    }
 }
+
 
 struct HashtagChip: View {
     let tag: String
@@ -719,7 +779,8 @@ struct MixBar: View {
     }
 }
 
-/// One style, one light row. Open it for the share, the previews and Remove.
+/// One style, one light row: a look at what it brings next, how it is going, and its switch.
+/// Press it to open the side panel.
 struct StyleRow: View {
     @EnvironmentObject var engine: Engine
     let style: Style
@@ -740,91 +801,322 @@ struct StyleRow: View {
         )
     }
 
-    private var weight: Int { engine.settings.weights[style.id] ?? style.weight }
     private var mine: [LibraryEntry] { engine.entries.filter { $0.styleID == style.id && !$0.disliked } }
 
-    /// "5 in your library · 2 unseen · the words", so you can tell when a style is running low.
+    private var scheduleIcon: String? {
+        switch style.schedule {
+        case "day": return "sun.max"
+        case "night": return "moon"
+        case "light": return "circle.lefthalf.filled"
+        case "dark": return "circle.righthalf.filled"
+        default: return nil
+        }
+    }
+
+    /// "5 in your library · 2 unseen · You keep 8 in 10 · the words", so you can tell how a style is going.
     private var subtitle: String {
         var parts: [String] = []
-        if !mine.isEmpty {
-            parts.append("\(mine.count) in your library")
-            let unseen = mine.filter { $0.timesShown == 0 }.count
+        let owned = mine
+        if !owned.isEmpty {
+            parts.append("\(owned.count) in your library")
+            let unseen = owned.filter { $0.timesShown == 0 }.count
             if unseen > 0 { parts.append("\(unseen) unseen") }
         }
+        if let rate = engine.keepRate(for: style) { parts.append("You keep \(rate.kept) in \(rate.total)") }
         parts.append(style.query)
         return parts.joined(separator: " · ")
     }
 
+    var body: some View {
+        HStack(spacing: 14) {
+            Button(action: onTap) {
+                HStack(spacing: 14) {
+                    UpcomingStrip(style: style)
+                        .opacity(enabled.wrappedValue ? 1 : 0.45)
+                        .tip("What this style brings next")
+                    VStack(alignment: .leading, spacing: 2) {
+                        HStack(spacing: 6) {
+                            Text(style.displayName).font(Typo.cardTitle)
+                            if engine.isPinned(style) {
+                                Image(systemName: "pin.fill").font(.system(size: 10)).foregroundColor(Theme.orange)
+                            }
+                            if let scheduleIcon {
+                                Image(systemName: scheduleIcon).font(.system(size: 11)).foregroundColor(Theme.text3)
+                            }
+                            if engine.settings.styleTweaks[style.id]?.isEmpty == false {
+                                Image(systemName: "line.3.horizontal.decrease").font(.system(size: 10)).foregroundColor(Theme.text3)
+                            }
+                        }
+                        Text(subtitle)
+                            .font(Typo.small).foregroundColor(Theme.text2)
+                            .lineLimit(1)
+                    }
+                    Spacer(minLength: 0)
+                    if let share {
+                        Text("\(Int((share * 100).rounded()))%")
+                            .font(.system(size: 12, weight: .semibold))
+                            .foregroundColor(Theme.text2)
+                            .padding(.horizontal, 9).padding(.vertical, 3)
+                            .background(Color.white.opacity(0.08), in: Capsule())
+                            .tip("Share of your picks")
+                    }
+                    Image(systemName: "chevron.right")
+                        .font(.system(size: 13, weight: .semibold))
+                        .foregroundColor(isOpen ? Theme.orange : Theme.text3)
+                }
+                .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+            Toggle("", isOn: enabled)
+                .labelsHidden().toggleStyle(.switch).tint(Theme.orange)
+                .tip(enabled.wrappedValue ? "Turn off" : "Turn on")
+        }
+        .card()
+        .overlay(alignment: .leading) {
+            if isOpen {
+                Capsule().fill(Theme.orange).frame(width: 3).padding(.vertical, 16)
+            }
+        }
+    }
+}
+
+/// A suggestion with a look at what it would bring.
+struct IdeaCard: View {
+    let idea: Style
+    let reason: String?
+    let onAdd: () -> Void
+    let onDismiss: () -> Void
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            UpcomingStrip(style: idea, size: CGSize(width: 78, height: 48))
+            VStack(alignment: .leading, spacing: 2) {
+                Text(idea.displayName).font(Typo.bodyStrong)
+                Text(reason ?? idea.query)
+                    .font(Typo.small).foregroundColor(Theme.text2)
+                    .lineLimit(2)
+            }
+            HStack(spacing: 8) {
+                Button(action: onAdd) { Label("Add", systemImage: "plus") }
+                    .buttonStyle(PrimaryButtonStyle(compact: true))
+                    .tip("Add this style")
+                Button("Not for me", action: onDismiss)
+                    .buttonStyle(GhostButtonStyle())
+            }
+        }
+        .padding(14)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background(Color.white.opacity(0.06), in: RoundedRectangle(cornerRadius: 16, style: .continuous))
+        .overlay(RoundedRectangle(cornerRadius: 16, style: .continuous).stroke(Color.white.opacity(0.08)))
+    }
+}
+
+/// The last few things that changed in your styles, each with Undo.
+struct RecentChanges: View {
+    @EnvironmentObject var engine: Engine
+
+    private func icon(_ kind: String) -> String {
+        switch kind {
+        case "added": return "plus.circle"
+        case "removed": return "minus.circle"
+        default: return "arrow.triangle.2.circlepath"
+        }
+    }
+
+    private func ago(_ date: Date) -> String {
+        let formatter = RelativeDateTimeFormatter()
+        formatter.unitsStyle = .short
+        return formatter.localizedString(for: date, relativeTo: Date())
+    }
+
+    var body: some View {
+        let changes = Array(engine.recentChanges.prefix(3))
+        if !changes.isEmpty {
+            VStack(alignment: .leading, spacing: 8) {
+                Text("RECENT CHANGES").font(Typo.label).foregroundColor(Theme.text2).tracking(1)
+                ForEach(changes) { change in
+                    HStack(spacing: 10) {
+                        Image(systemName: icon(change.kind)).foregroundColor(Theme.text3)
+                        Text(change.text).font(Typo.small).foregroundColor(Theme.text2).lineLimit(1)
+                        Spacer(minLength: 8)
+                        Text(ago(change.date)).font(Typo.small).foregroundColor(Theme.text3)
+                        Button("Undo") { withAnimation { engine.undoChange(id: change.id) } }
+                            .buttonStyle(GhostButtonStyle())
+                    }
+                }
+            }
+            .card(padding: 14)
+        }
+    }
+}
+
+
+/// The side panel for one style: what comes next, how often, its filters, when it runs, and what to do with it.
+struct StyleDetailPanel: View {
+    @EnvironmentObject var engine: Engine
+    @ObservedObject private var household = Household.shared
+    let style: Style
+    let onClose: () -> Void
+    @State private var excludeText = ""
+    @State private var loaded = false
+
+    private var weight: Int { engine.settings.weights[style.id] ?? style.weight }
+    private var tweak: StyleTweak { engine.settings.styleTweaks[style.id] ?? StyleTweak() }
+
+    private var colourBinding: Binding<String> {
+        Binding(get: { tweak.colour ?? "" },
+                set: { value in engine.setTweak(style.id) { $0.colour = value.isEmpty ? nil : value } })
+    }
+    private var scheduleBinding: Binding<String> {
+        Binding(get: { tweak.schedule ?? "" },
+                set: { value in engine.setTweak(style.id) { $0.schedule = value.isEmpty ? nil : value } })
+    }
+    private var savesBinding: Binding<Int> {
+        Binding(get: { tweak.minSaves ?? engine.settings.minFavorites },
+                set: { value in engine.setTweak(style.id) { $0.minSaves = max(0, min(2000, value)) } })
+    }
+
     private func remove() {
         let removed = style
+        onClose()
         withAnimation { engine.deleteStyle(removed) }
         Navigation.shared.showToast("Removed \(removed.displayName)", undo: "Undo") {
             withAnimation { Engine.shared.restoreStyle(removed) }
         }
     }
 
+    private func label(_ text: String) -> some View {
+        Text(text).font(Typo.label).foregroundColor(Theme.text3).tracking(1)
+    }
+
     var body: some View {
-        let owned = mine
-        VStack(alignment: .leading, spacing: 14) {
-            HStack(spacing: 14) {
-                Button(action: onTap) {
-                    HStack(spacing: 14) {
-                        HStack(spacing: -12) {
-                            ForEach(Array(owned.suffix(3))) { entry in
-                                MiniThumb(url: engine.url(for: entry))
+        ScrollView {
+            VStack(alignment: .leading, spacing: 16) {
+                HStack(alignment: .top) {
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text(style.displayName).font(Typo.title)
+                        Text(style.query).font(Typo.small).foregroundColor(Theme.text2)
+                    }
+                    Spacer()
+                    Button(action: onClose) { Image(systemName: "xmark") }
+                        .buttonStyle(GhostButtonStyle())
+                        .tip("Close")
+                }
+
+                VStack(alignment: .leading, spacing: 8) {
+                    label("COMING NEXT")
+                    UpcomingStrip(style: style, size: CGSize(width: 96, height: 60))
+                        .padding(.leading, 4)
+                    Text("Pictures from this style you have not got yet.")
+                        .font(Typo.small).foregroundColor(Theme.text3)
+                }
+
+                VStack(alignment: .leading, spacing: 8) {
+                    label("HOW OFTEN")
+                    HStack(spacing: 10) {
+                        ValueStepper(
+                            text: "\(weight)",
+                            onMinus: { engine.settings.weights[style.id] = max(1, weight - 1) },
+                            onPlus: { engine.settings.weights[style.id] = min(5, weight + 1) },
+                            minusTip: "Show less often", plusTip: "Show more often")
+                        if let rate = engine.keepRate(for: style) {
+                            Text("You keep \(rate.kept) in \(rate.total)").font(Typo.small).foregroundColor(Theme.text2)
+                        }
+                    }
+                    if engine.settings.autoTune {
+                        Text("Driftwall nudges this up or down as you keep or skip its pictures.")
+                            .font(Typo.small).foregroundColor(Theme.text3)
+                    }
+                }
+
+                VStack(alignment: .leading, spacing: 8) {
+                    label("FILTERS FOR THIS STYLE")
+                    GlassTextField(placeholder: "Leave out words, like people text", text: $excludeText)
+                        .onSubmit { engine.setTweak(style.id) { $0.exclude = excludeText } }
+                    HStack(spacing: 10) {
+                        Text("Colour").font(Typo.small).foregroundColor(Theme.text2)
+                        Menu {
+                            Button("Any colour") { colourBinding.wrappedValue = "" }
+                            ForEach(WallColors.hexes, id: \.self) { hex in
+                                Button { colourBinding.wrappedValue = hex } label: {
+                                    Label(hex, systemImage: "circle.fill")
+                                }
+                            }
+                        } label: {
+                            HStack(spacing: 6) {
+                                Circle()
+                                    .fill(tweak.colour.map { WallColors.color($0) } ?? Color.white.opacity(0.15))
+                                    .frame(width: 14, height: 14)
+                                Text(tweak.colour == nil ? "Any" : "#\(tweak.colour ?? "")").font(Typo.small)
                             }
                         }
-                        VStack(alignment: .leading, spacing: 2) {
-                            Text(style.displayName).font(Typo.cardTitle)
-                            Text(subtitle)
-                                .font(Typo.small).foregroundColor(Theme.text2)
-                                .lineLimit(1)
-                        }
-                        Spacer(minLength: 0)
-                        if let share {
-                            Text("\(Int((share * 100).rounded()))%")
-                                .font(.system(size: 12, weight: .semibold))
-                                .foregroundColor(Theme.text2)
-                                .padding(.horizontal, 9).padding(.vertical, 3)
-                                .background(Color.white.opacity(0.08), in: Capsule())
-                                .tip("Share of your picks")
-                        }
-                        Image(systemName: isOpen ? "chevron.up" : "chevron.down")
-                            .font(.system(size: 13, weight: .semibold))
-                            .foregroundColor(Theme.text3)
+                        .menuStyle(.borderlessButton).fixedSize()
                     }
-                    .contentShape(Rectangle())
-                }
-                .buttonStyle(.plain)
-                Toggle("", isOn: enabled)
-                    .labelsHidden().toggleStyle(.switch).tint(Theme.orange)
-                    .tip(enabled.wrappedValue ? "Turn off" : "Turn on")
-            }
-            if isOpen {
-                HStack(spacing: 10) {
-                    Text("How often").font(Typo.small).foregroundColor(Theme.text2)
-                    ValueStepper(
-                        text: "\(weight)",
-                        onMinus: { engine.settings.weights[style.id] = max(1, weight - 1) },
-                        onPlus: { engine.settings.weights[style.id] = min(5, weight + 1) },
-                        minusTip: "Show less often",
-                        plusTip: "Show more often"
-                    )
-                    .disabled(!enabled.wrappedValue)
-                    .opacity(enabled.wrappedValue ? 1 : 0.4)
-                    Spacer()
-                    Button { remove() } label: { Label("Remove style", systemImage: "trash") }
+                    HStack(spacing: 10) {
+                        Text("Fewest saves").font(Typo.small).foregroundColor(Theme.text2)
+                        ValueStepper(
+                            text: "\(savesBinding.wrappedValue)",
+                            onMinus: { savesBinding.wrappedValue -= 10 },
+                            onPlus: { savesBinding.wrappedValue += 10 },
+                            minusTip: "Allow less popular pictures", plusTip: "Only more popular pictures")
+                    }
+                    if !tweak.isEmpty {
+                        Button("Clear filters") {
+                            excludeText = ""
+                            engine.setTweak(style.id) { $0 = StyleTweak() }
+                        }
                         .buttonStyle(GhostButtonStyle())
-                        .tip("Take it out. You can undo straight after")
+                    }
                 }
-                StylePreview(style: style)
-                    .opacity(enabled.wrappedValue ? 1 : 0.35)
-                    .transition(.opacity)
+
+                VStack(alignment: .leading, spacing: 8) {
+                    label("WHEN")
+                    GlassMenu(selection: scheduleBinding, options: [
+                        (value: "", label: "Always"),
+                        (value: "day", label: "Daytime"),
+                        (value: "night", label: "Night"),
+                        (value: "light", label: "In Light mode"),
+                        (value: "dark", label: "In Dark mode"),
+                    ], width: 190)
+                }
+
+                VStack(alignment: .leading, spacing: 8) {
+                    label("ORGANISE")
+                    HStack(spacing: 8) {
+                        Button { engine.togglePin(style) } label: {
+                            Label(engine.isPinned(style) ? "Unpin" : "Pin to top",
+                                  systemImage: engine.isPinned(style) ? "pin.slash" : "pin")
+                        }
+                        .buttonStyle(GhostButtonStyle())
+                        Button { withAnimation { engine.move(style, by: -1) } } label: { Image(systemName: "arrow.up") }
+                            .buttonStyle(GhostButtonStyle()).tip("Move up")
+                        Button { withAnimation { engine.move(style, by: 1) } } label: { Image(systemName: "arrow.down") }
+                            .buttonStyle(GhostButtonStyle()).tip("Move down")
+                    }
+                    HStack(spacing: 8) {
+                        Button { household.shareStyle(engine.allStyles.first { $0.id == style.id } ?? style) } label: {
+                            Label("Share with household", systemImage: "person.2")
+                        }
+                        .buttonStyle(GhostButtonStyle())
+                        .tip("Sends the words and filters, never any pictures")
+                        Button { remove() } label: { Label("Remove", systemImage: "trash") }
+                            .buttonStyle(GhostButtonStyle())
+                            .tip("You can undo straight after")
+                    }
+                }
             }
+            .padding(18)
         }
-        .card()
+        .frame(width: 396)
+        .frame(maxHeight: .infinity, alignment: .top)
+        .background(Color.black.opacity(0.35), in: RoundedRectangle(cornerRadius: 18, style: .continuous))
+        .overlay(RoundedRectangle(cornerRadius: 18, style: .continuous).stroke(Color.white.opacity(0.1)))
+        .onAppear {
+            if !loaded { excludeText = tweak.exclude ?? ""; loaded = true }
+        }
     }
 }
+
 
 /// A small picture of one of your own wallpapers from this style. Loaded from your Mac, so it is instant.
 private struct MiniThumb: View {
@@ -984,11 +1276,14 @@ struct RemotePreviewView: View {
         .clipped()
         .overlay(alignment: .bottomLeading) {
             if nav.controlsVisible {
-                Text(item.favorites > 0 ? "\(item.resolution) · \(item.favorites) saves" : item.resolution)
-                    .font(Typo.small)
-                    .padding(.horizontal, 12).padding(.vertical, 6)
-                    .glass(Capsule())
-                    .padding(14)
+                HStack(spacing: 8) {
+                    Text(item.favorites > 0 ? "\(item.resolution) · \(item.favorites) saves" : item.resolution)
+                        .font(Typo.small)
+                        .padding(.horizontal, 12).padding(.vertical, 6)
+                        .glass(Capsule())
+                    SourceChip(origin: Origin.of(item))
+                }
+                .padding(14)
                     .transition(.asymmetric(insertion: .opacity, removal: .identity))
             }
         }
@@ -1014,6 +1309,13 @@ struct LocalPreviewView: View {
             }
         }
         .clipped()
+        .overlay(alignment: .topLeading) {
+            if let entry, nav.controlsVisible, let origin = Origin.of(entry) {
+                SourceChip(origin: origin)
+                    .padding(14)
+                    .transition(.asymmetric(insertion: .opacity, removal: .identity))
+            }
+        }
         .overlay(alignment: .bottom) {
             if let entry, nav.controlsVisible {
                 HStack(spacing: 12) {

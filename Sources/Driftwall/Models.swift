@@ -7,6 +7,10 @@ struct Style: Identifiable, Hashable, Codable {
     let query: String
     let categories: String   // Wallhaven bits: general, anime, people
     let weight: Int          // default share of the library
+    var exclude: String?     // words to leave out of the search
+    var colour: String?      // a Wallhaven colour (hex) to ask for
+    var minSaves: Int?       // only pictures saved this often on Wallhaven
+    var schedule: String?    // nil = always, or day, night, light, dark
 
     static let starters: [Style] = [
         Style(id: "geometric", name: "Geometric patterns", query: "abstract geometric", categories: "100", weight: 3),
@@ -57,6 +61,38 @@ struct Style: Identifiable, Hashable, Codable {
 
     /// "paper art" -> "Paper Art", "Animals and characters" -> "Animals And Characters"
     var displayName: String { name.titleCased }
+}
+
+/// How you treat the pictures of one style: what you keep (heart) and what you remove.
+struct StyleStat: Codable {
+    var kept = 0
+    var skipped = 0
+}
+
+/// Your own settings for one style. Built-in styles cannot be edited, so every style keeps its tweaks here.
+struct StyleTweak: Codable {
+    var exclude: String?
+    var colour: String?
+    var minSaves: Int?
+    var schedule: String?
+
+    var isEmpty: Bool { (exclude ?? "").isEmpty && colour == nil && minSaves == nil && schedule == nil }
+}
+
+/// One line in the Recent changes strip.
+struct StyleChange: Codable, Identifiable {
+    let id: String
+    let date: Date
+    let text: String
+    let kind: String            // added, removed or swapped
+    var removed: Style?         // what to bring back when you undo
+    var addedID: String?        // what to take out when you undo
+}
+
+/// A named group of wallpapers you put together.
+struct WallCollection: Codable, Identifiable, Hashable {
+    let id: String
+    var name: String
 }
 
 /// A note that you shared a wallpaper. The picture itself leaves the shared folder once everyone has it.
@@ -134,6 +170,18 @@ struct AppSettings: Codable {
     var removedStyles: [String] = []   // built-in styles you deleted
     var shareLog: [ShareRecord] = []   // what you shared, kept after it leaves the folder
     var notifiedShares: [String] = []  // shares already announced, so a restart never repeats them
+    var styleOrder: [String] = []      // the order you arranged your styles in
+    var pinnedStyles: [String] = []    // styles kept at the top
+    var styleStats: [String: StyleStat] = [:]
+    var autoTune = true                // let hearts and removals nudge how often each style appears
+    var autoSwapDry = true             // replace a style that has run out of new wallpapers
+    var styleTweaks: [String: StyleTweak] = [:]
+    var styleLog: [StyleChange] = []
+    var tagBias: [String: Double] = [:]    // Wallhaven tags on pictures you kept
+    var autoAddShared = false          // add wallpapers your household shares without asking
+    var collections: [WallCollection] = []
+    var playCollection: String?        // only change to wallpapers in this collection
+    var matchMode = "off"              // off, appearance (Light/Dark mode) or time (day and night)
 
     init() {}
 
@@ -204,6 +252,18 @@ struct AppSettings: Codable {
         notifiedShares = try c.decodeIfPresent([String].self, forKey: .notifiedShares) ?? notifiedShares
         removedStyles = try c.decodeIfPresent([String].self, forKey: .removedStyles) ?? removedStyles
         shareLog = try c.decodeIfPresent([ShareRecord].self, forKey: .shareLog) ?? shareLog
+        styleOrder = try c.decodeIfPresent([String].self, forKey: .styleOrder) ?? styleOrder
+        pinnedStyles = try c.decodeIfPresent([String].self, forKey: .pinnedStyles) ?? pinnedStyles
+        styleStats = try c.decodeIfPresent([String: StyleStat].self, forKey: .styleStats) ?? styleStats
+        autoTune = try c.decodeIfPresent(Bool.self, forKey: .autoTune) ?? autoTune
+        autoSwapDry = try c.decodeIfPresent(Bool.self, forKey: .autoSwapDry) ?? autoSwapDry
+        styleTweaks = try c.decodeIfPresent([String: StyleTweak].self, forKey: .styleTweaks) ?? styleTweaks
+        styleLog = try c.decodeIfPresent([StyleChange].self, forKey: .styleLog) ?? styleLog
+        tagBias = try c.decodeIfPresent([String: Double].self, forKey: .tagBias) ?? tagBias
+        autoAddShared = try c.decodeIfPresent(Bool.self, forKey: .autoAddShared) ?? autoAddShared
+        collections = try c.decodeIfPresent([WallCollection].self, forKey: .collections) ?? collections
+        playCollection = try c.decodeIfPresent(String.self, forKey: .playCollection)
+        matchMode = try c.decodeIfPresent(String.self, forKey: .matchMode) ?? matchMode
     }
 }
 
@@ -219,6 +279,12 @@ struct LibraryEntry: Codable, Identifiable {
     var disliked: Bool
     let addedAt: Date
     var liked: Bool?             // kept forever: never removed by storage clean-ups
+    var credit: String?          // photographer, shown for sources that ask for it
+    var creditURL: String?
+    var tone: String?            // main colour (a Wallhaven hex), worked out on this Mac
+    var luma: Double?            // 0 is very dark, 1 is very bright
+    var tags: [String]?          // Wallhaven tags, looked up once for pictures you heart
+    var collections: [String]?   // ids of the collections it is in
 
     /// A photo or piece of art you added or made yourself.
     var isMine: Bool { styleID == "mine" || styleID == "made" }

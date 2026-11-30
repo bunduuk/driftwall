@@ -254,9 +254,15 @@ enum AIProvider {
 extension Upscaler {
     /// Crops a picture to 16:9, enlarges it to at least 3840 x 2160 and saves it as a JPEG.
     /// AI pictures are smooth, so a bigger enlargement than for photos is acceptable.
-    static func makeWallpaper(from data: Data, to output: URL, grain: Bool = false) async throws {
+    static func makeWallpaper(from data: Data, to output: URL, grain: Bool = false, trim: Double = 0) async throws {
         try await Task.detached(priority: .utility) {
             guard var image = CIImage(data: data, options: [.applyOrientationProperty: true]) else { throw UpscaleError.failed }
+            // The free service stamps a logo in the bottom right corner: cut that strip off the bottom and right.
+            if trim > 0 {
+                let e = image.extent
+                let kept = CGRect(x: e.minX, y: e.minY + e.height * trim, width: e.width * (1 - trim), height: e.height * (1 - trim))
+                image = image.cropped(to: kept).transformed(by: CGAffineTransform(translationX: -kept.minX, y: -kept.minY))
+            }
             let width = image.extent.width, height = image.extent.height
             guard width > 16, height > 16 else { throw UpscaleError.failed }
 
@@ -465,7 +471,7 @@ final class AIStudio: ObservableObject {
             if used.isPaid { engine.settings.aiMonthCount += 1 }
             let id = String(UUID().uuidString.prefix(8)).lowercased()
             let output = folder.appendingPathComponent("\(id).jpg")
-            try await Upscaler.makeWallpaper(from: data, to: output, grain: used == .pollinations)
+            try await Upscaler.makeWallpaper(from: data, to: output, grain: used == .pollinations, trim: used == .pollinations ? 0.07 : 0)
             let item = GeneratedItem(id: id, file: output.lastPathComponent, prompt: subject, engine: used.rawValue, createdAt: Date())
             if automatic {
                 if engine.importPhotos([output], kind: "made") > 0 {

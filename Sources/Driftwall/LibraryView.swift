@@ -42,6 +42,10 @@ struct LibraryPage: View {
     @State private var selecting = false
     @State private var selected = Set<String>()
     @State private var dropping = false
+    @State private var collectionID: String?
+    @State private var colourHex: String?
+    @State private var naming = false
+    @State private var newName = ""
 
     private var filter: LibraryFilter { nav.libraryFilter }
 
@@ -55,7 +59,78 @@ struct LibraryPage: View {
                 case .mine: return entry.isMine
                 }
             }
+            .filter { entry in
+                if let collectionID, entry.collections?.contains(collectionID) != true { return false }
+                if let colourHex, entry.tone != colourHex { return false }
+                return true
+            }
             .sorted { $0.addedAt > $1.addedAt }
+    }
+
+    private var activeCollection: WallCollection? {
+        engine.settings.collections.first { $0.id == collectionID }
+    }
+
+    private func createCollection() {
+        let name = newName
+        newName = ""
+        naming = false
+        if let made = engine.addCollection(named: name) { collectionID = made.id }
+    }
+
+    /// Collections, a colour filter, and a way to play only one collection.
+    private var collectionBar: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            FlowLayout(spacing: 8) {
+                FilterChip(title: "Any collection", selected: collectionID == nil) { collectionID = nil }
+                ForEach(engine.settings.collections) { collection in
+                    FilterChip(title: collection.name, selected: collectionID == collection.id) {
+                        collectionID = collectionID == collection.id ? nil : collection.id
+                    }
+                }
+                if naming {
+                    GlassTextField(placeholder: "Name", text: $newName)
+                        .frame(width: 160)
+                        .onSubmit { createCollection() }
+                    Button("Create") { createCollection() }
+                        .buttonStyle(PrimaryButtonStyle(compact: true))
+                        .disabled(newName.trimmingCharacters(in: .whitespaces).isEmpty)
+                    Button("Cancel") { naming = false; newName = "" }
+                        .buttonStyle(GhostButtonStyle())
+                } else {
+                    Button { naming = true } label: { Label("New collection", systemImage: "plus") }
+                        .buttonStyle(GhostButtonStyle())
+                }
+                Menu {
+                    Button("Any colour") { colourHex = nil }
+                    ForEach(WallColors.hexes, id: \.self) { hex in
+                        Button { colourHex = hex } label: { Label(hex, systemImage: "circle.fill") }
+                    }
+                } label: {
+                    HStack(spacing: 6) {
+                        Circle().fill(colourHex.map { WallColors.color($0) } ?? Color.white.opacity(0.15))
+                            .frame(width: 12, height: 12)
+                        Text(colourHex == nil ? "Colour" : "#\(colourHex ?? "")").font(Typo.small)
+                    }
+                }
+                .menuStyle(.borderlessButton).fixedSize()
+            }
+            if let collection = activeCollection {
+                HStack(spacing: 10) {
+                    Toggle("Only change to wallpapers in \(collection.name)", isOn: Binding(
+                        get: { engine.settings.playCollection == collection.id },
+                        set: { engine.settings.playCollection = $0 ? collection.id : nil }))
+                        .toggleStyle(.switch).tint(Theme.orange).font(Typo.small)
+                    Spacer()
+                    Button("Delete collection") {
+                        engine.deleteCollection(collection)
+                        collectionID = nil
+                    }
+                    .buttonStyle(GhostButtonStyle())
+                    .tip("The wallpapers stay in your library")
+                }
+            }
+        }
     }
 
     var body: some View {
@@ -96,6 +171,8 @@ struct LibraryPage: View {
                 Text("or drop photos here")
                     .font(Typo.small).foregroundColor(Theme.text2)
             }
+
+            collectionBar
 
             if selecting {
                 Text("Tick the photos you want to delete, then press Delete.")
@@ -292,6 +369,20 @@ struct WallTile: View {
             .onHover { hovering = $0 }
             .onTapGesture {
                 if selecting { onToggle() } else { Navigation.shared.expand(.local(entry.id), from: box.frame) }
+            }
+            .contextMenu {
+                if engine.settings.collections.isEmpty {
+                    Text("Make a collection in the Library first")
+                } else {
+                    ForEach(engine.settings.collections) { collection in
+                        Button {
+                            engine.toggle(entry, in: collection)
+                        } label: {
+                            Label(collection.name,
+                                  systemImage: entry.collections?.contains(collection.id) == true ? "checkmark.circle.fill" : "circle")
+                        }
+                    }
+                }
             }
             .task { image = await Thumbnails.load(engine.url(for: entry)) }
             .opacity(isLifted ? 0 : 1)

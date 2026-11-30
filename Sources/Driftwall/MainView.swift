@@ -570,9 +570,24 @@ struct SettingsPage: View {
                     Toggle("", isOn: $engine.settings.changeOnWake)
                         .labelsHidden().toggleStyle(.switch).tint(Theme.orange)
                 }
+                SettingRow(title: "Match the light", detail: "Pick brighter wallpapers in Light mode or by day, darker ones in Dark mode or at night.") {
+                    GlassMenu(selection: $engine.settings.matchMode, options: [
+                        (value: "off", label: "Off"),
+                        (value: "appearance", label: "Light and Dark mode"),
+                        (value: "time", label: "Day and night"),
+                    ], width: 190)
+                }
             }
 
             SettingsGroup(title: "Library") {
+                SettingRow(title: "Self-tune how often", detail: "Styles whose pictures you keep show up more, ones you skip show up less.") {
+                    Toggle("", isOn: $engine.settings.autoTune)
+                        .labelsHidden().toggleStyle(.switch).tint(Theme.orange)
+                }
+                SettingRow(title: "Swap styles that run dry", detail: "When a style stops finding new pictures, it is swapped for a suggestion. Undo is in Styles.") {
+                    Toggle("", isOn: $engine.settings.autoSwapDry)
+                        .labelsHidden().toggleStyle(.switch).tint(Theme.orange)
+                }
                 SettingRow(title: "Download new wallpapers", detail: "Off keeps only what you have.") {
                     Toggle("", isOn: Binding(
                         get: { !engine.settings.refillPaused },

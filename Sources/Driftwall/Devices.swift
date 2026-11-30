@@ -302,6 +302,10 @@ struct DevicesPage: View {
             Toggle("", isOn: $engine.settings.shareNotifications)
                 .labelsHidden().toggleStyle(.switch).tint(Theme.orange)
         }
+        SettingRow(title: "Add shared wallpapers automatically", detail: "Wallpapers your household shares go straight into your library.") {
+            Toggle("", isOn: $engine.settings.autoAddShared)
+                .labelsHidden().toggleStyle(.switch).tint(Theme.orange)
+        }
         Text("The folder is only a post box. Once the other person has added a wallpaper to their library, or turned it down, it is removed from the folder, so it does not use iCloud storage. Wallpapers you shared show a small people mark in your library.")
             .font(Typo.small).foregroundColor(Theme.text2)
             .fixedSize(horizontal: false, vertical: true)
