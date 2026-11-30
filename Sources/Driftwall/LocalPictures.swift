@@ -575,9 +575,9 @@ struct LocalModelRow: View {
 
     private var status: String {
         switch models.state {
-        case .missing: return "Not downloaded. It needs about 2.5 GB of space, once."
+        case .missing: return "Not downloaded yet. It needs about 2.5 GB of free space."
         case .downloading: return "Downloading. Keep Driftwall open until it finishes."
-        case .installed: return "Ready. Made on this Mac at 512 pixels, then enlarged."
+        case .installed: return "Downloaded. Pictures are made on this Mac, then enlarged to 4K."
         case .failed(let message): return message
         }
     }
@@ -604,9 +604,9 @@ struct LocalModelRow: View {
         VStack(alignment: .leading, spacing: 12) {
             SettingRow(title: "Picture model", detail: status) { control }
             HStack(spacing: 6) {
-                Text("SD-Turbo by Stability AI. Nothing leaves your Mac.")
+                Text("Made with SD-Turbo from Stability AI. Nothing leaves your Mac.")
                     .font(Typo.small).foregroundColor(Theme.text3)
-                Button("Terms") {
+                Button("Read the licence") {
                     if let url = URL(string: AIEngine.local.termsPage) { NSWorkspace.shared.open(url) }
                 }
                 .buttonStyle(.plain)

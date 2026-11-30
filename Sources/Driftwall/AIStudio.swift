@@ -656,7 +656,7 @@ struct AICard: View {
                          ? "Only your words are sent. Your key stays in the Keychain."
                          : "Only your words are sent. No photos or library details.")
                         .font(Typo.small).foregroundColor(Theme.text3)
-                    Button("Terms") {
+                    Button("Read the terms") {
                         if let url = URL(string: ai.current.termsPage) { NSWorkspace.shared.open(url) }
                     }
                     .buttonStyle(.plain)
