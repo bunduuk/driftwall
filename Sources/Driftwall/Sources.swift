@@ -17,10 +17,10 @@ enum ImageSource: String, CaseIterable, Identifiable {
 
     var detail: String {
         switch self {
-        case .wallhaven: return "Wallpapers people have saved and rated. Best match for abstract and illustrated styles."
-        case .pexels: return "Free photos. Needs a free key from pexels.com/api. Good for nature, flowers and landscapes."
-        case .commons: return "Featured pictures chosen by the Wikimedia community. No key needed. Great for nature, space and landscapes."
-        case .unsplash: return "Free, high quality photos. Needs a free key from unsplash.com/developers. Good for nature, cities and moody scenes."
+        case .wallhaven: return "Saved and rated by people. Best for abstract and illustrated styles."
+        case .pexels: return "Free photos, needs a free key. Good for nature and landscapes."
+        case .commons: return "Featured pictures, no key needed. Good for nature and space."
+        case .unsplash: return "High quality photos, needs a free key. Good for nature and cities."
         }
     }
 

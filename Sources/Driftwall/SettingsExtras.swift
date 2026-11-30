@@ -11,7 +11,9 @@ struct ShortcutsGroup: View {
                     .labelsHidden().toggleStyle(.switch).tint(Theme.orange)
             }
             if engine.settings.shortcutsEnabled {
+                Divider().overlay(Color.white.opacity(0.08))
                 SettingRow(title: "Next wallpaper") { letterPicker($engine.settings.nextKey) }
+                Divider().overlay(Color.white.opacity(0.08))
                 SettingRow(title: "Like the current wallpaper") { letterPicker($engine.settings.likeKey) }
             }
         }
@@ -42,11 +44,12 @@ struct LearningGroup: View {
             }
             Divider().overlay(Color.white.opacity(0.08))
             SettingRow(title: "Learn from my likes",
-                       detail: "Liked styles and colours show up more, disliked ones less. Each heart also downloads a couple of similar wallpapers.") {
+                       detail: "Liked styles and colours show up more, disliked ones less. A heart also fetches a few similar ones.") {
                 Toggle("", isOn: $engine.settings.learnFromLikes)
                     .labelsHidden().toggleStyle(.switch).tint(Theme.orange)
             }
             if engine.settings.learnFromLikes {
+                Divider().overlay(Color.white.opacity(0.08))
                 if engine.learnedLikes.isEmpty && engine.learnedFewer.isEmpty && engine.learnedColors.isEmpty {
                     Text("Nothing learned yet. Heart or dislike a few wallpapers.")
                         .font(Typo.small).foregroundColor(Theme.text2)
@@ -121,10 +124,12 @@ struct UpdatesGroup: View {
                         .disabled(updater.state == .checking)
                 }
             }
-            SettingRow(title: "Check automatically", detail: "When Driftwall opens, then about once a day, from GitHub.") {
+            Divider().overlay(Color.white.opacity(0.08))
+            SettingRow(title: "Check automatically", detail: "When Driftwall opens, then about once a day.") {
                 Toggle("", isOn: $engine.settings.autoCheckUpdates)
                     .labelsHidden().toggleStyle(.switch).tint(Theme.orange)
             }
+            Divider().overlay(Color.white.opacity(0.08))
             SettingRow(title: "Welcome tour") {
                 Button("Show again") { engine.settings.onboarded = false; Navigation.shared.page = .now }
                     .buttonStyle(GhostButtonStyle())
@@ -152,9 +157,10 @@ struct SourcesGroup: View {
 
     var body: some View {
         SettingsGroup(title: "Sources") {
-            Text("New wallpapers are picked from the sources you switch on. All of them are free.")
+            Text("Wallpapers come from the sources you switch on. All are free.")
                 .font(Typo.small).foregroundColor(Theme.text2)
             ForEach(ImageSource.allCases) { source in
+                if source != ImageSource.allCases.first { Divider().overlay(Color.white.opacity(0.08)) }
                 SettingRow(title: source.title, detail: source.detail) {
                     Toggle("", isOn: binding(source))
                         .labelsHidden().toggleStyle(.switch).tint(Theme.orange)
