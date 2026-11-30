@@ -492,6 +492,27 @@ struct SettingsGroup<Content: View>: View {
     }
 }
 
+/// A short callout at the top of a settings group, set apart from the rows.
+struct SettingsNote: View {
+    let text: String
+    var icon = "info.circle"
+
+    var body: some View {
+        HStack(alignment: .top, spacing: 10) {
+            Image(systemName: icon)
+                .font(.system(size: 14, weight: .semibold))
+                .foregroundColor(Theme.orange)
+            Text(text)
+                .font(Typo.body).foregroundColor(Theme.text)
+                .fixedSize(horizontal: false, vertical: true)
+            Spacer(minLength: 0)
+        }
+        .padding(.horizontal, 14).padding(.vertical, 11)
+        .background(Theme.orange.opacity(0.10), in: RoundedRectangle(cornerRadius: 12, style: .continuous))
+        .overlay(RoundedRectangle(cornerRadius: 12, style: .continuous).stroke(Theme.orange.opacity(0.25)))
+    }
+}
+
 struct SettingRow<Control: View>: View {
     let title: String
     var detail: String? = nil

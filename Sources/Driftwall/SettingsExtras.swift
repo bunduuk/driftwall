@@ -157,8 +157,7 @@ struct SourcesGroup: View {
 
     var body: some View {
         SettingsGroup(title: "Sources") {
-            Text("Wallpapers come from the sources you switch on. All are free.")
-                .font(Typo.small).foregroundColor(Theme.text2)
+            SettingsNote(text: "Wallpapers come from the sources you switch on. All are free.")
             ForEach(ImageSource.allCases) { source in
                 if source != ImageSource.allCases.first { Divider().overlay(Color.white.opacity(0.08)) }
                 SettingRow(title: source.title, detail: source.detail) {
