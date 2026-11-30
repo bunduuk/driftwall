@@ -7,13 +7,14 @@ import ImageIO
 
 /// Where AI wallpapers are made. You can switch any time in Create.
 enum AIEngine: String, CaseIterable, Identifiable {
-    case pollinations, cloudflare, siliconflow, fal, openai
+    case pollinations, local, cloudflare, siliconflow, fal, openai
 
     var id: String { rawValue }
 
     var title: String {
         switch self {
         case .pollinations: return "Free"
+        case .local: return "On this Mac"
         case .cloudflare: return "Cloudflare"
         case .siliconflow: return "SiliconFlow"
         case .fal: return "fal.ai"
@@ -24,6 +25,7 @@ enum AIEngine: String, CaseIterable, Identifiable {
     var detail: String {
         switch self {
         case .pollinations: return "Free, no account. Small pictures enlarged to 4K, so a little soft. About one a minute."
+        case .local: return "Made on this Mac with SD-Turbo. Free and private, nothing is sent anywhere. Needs a one-off 2.5 GB download. About half a minute each."
         case .cloudflare: return "FLUX.1 schnell. Free, about 100 a day, no card. Needs a free Cloudflare account and token."
         case .siliconflow: return "FLUX.1 schnell. About a tenth of a penny each, with free credit on sign-up. True 16:9."
         case .fal: return "FLUX on fal.ai. Pay as you go, a fraction of a penny each. Much sharper than the free one."
@@ -31,7 +33,7 @@ enum AIEngine: String, CaseIterable, Identifiable {
         }
     }
 
-    var needsKey: Bool { self != .pollinations }
+    var needsKey: Bool { self != .pollinations && self != .local }
     var needsAccount: Bool { self == .cloudflare }
 
     var keyPage: String {
@@ -40,13 +42,14 @@ enum AIEngine: String, CaseIterable, Identifiable {
         case .siliconflow: return "https://cloud.siliconflow.com/account/ak"
         case .fal: return "https://fal.ai/dashboard/keys"
         case .openai: return "https://platform.openai.com/api-keys"
-        case .pollinations: return ""
+        case .pollinations, .local: return ""
         }
     }
 
     var termsPage: String {
         switch self {
         case .pollinations: return "https://pollinations.ai"
+        case .local: return "https://huggingface.co/stabilityai/sd-turbo"
         case .cloudflare: return "https://www.cloudflare.com/service-specific-terms-application-services/"
         case .siliconflow: return "https://www.siliconflow.com/terms-of-service"
         case .fal: return "https://fal.ai/terms"
@@ -58,7 +61,7 @@ enum AIEngine: String, CaseIterable, Identifiable {
     var isPaid: Bool { self == .fal || self == .openai || self == .siliconflow }
 
     /// Seconds to leave between pictures when making several, so a service is never hammered.
-    var gap: UInt64 { self == .pollinations ? 50 : 5 }
+    var gap: UInt64 { self == .pollinations ? 50 : (self == .local ? 15 : 5) }
 
     /// What to do to get going, one short step each.
     var steps: [String] {
@@ -80,7 +83,7 @@ enum AIEngine: String, CaseIterable, Identifiable {
             return ["Press Get a key and create a key in your OpenAI account.",
                     "Make sure billing is on. OpenAI may ask you to verify your organisation first.",
                     "Paste it into the key box."]
-        case .pollinations: return []
+        case .pollinations, .local: return []
         }
     }
 }
@@ -133,6 +136,7 @@ enum AIProvider {
         let data: Data
         switch engine {
         case .pollinations: data = try await pollinations(prompt)
+        case .local: data = try await LocalPainter.shared.image(prompt: prompt)
         case .cloudflare: data = try await cloudflare(prompt, token: credentials.cloudflareToken, account: credentials.cloudflareAccount)
         case .siliconflow: data = try await siliconflow(prompt, key: credentials.siliconflow)
         case .fal: data = try await fal(prompt, key: credentials.fal)
@@ -387,11 +391,15 @@ final class AIStudio: ObservableObject {
             return account.isEmpty ? "" : token
         case .siliconflow: return self.engine.settings.siliconflowKey.trimmingCharacters(in: .whitespacesAndNewlines)
         case .pollinations: return "-"
+        case .local: return "-"
         }
     }
 
     /// False while the chosen engine still needs a key.
-    var ready: Bool { !current.needsKey || !key(for: current).isEmpty }
+    var ready: Bool {
+        if current == .local { return LocalModel.isInstalled }
+        return !current.needsKey || !key(for: current).isEmpty
+    }
 
     // MARK: Start up
 
@@ -444,12 +452,20 @@ final class AIStudio: ObservableObject {
         "\(subject), abstract desktop wallpaper art, wide 16:9, ultra detailed, high quality, no text, no watermark, no people"
     }
 
+    /// SD-Turbo makes square pictures and has no way to be told what to leave out, so its prompt is shorter.
+    private func prompt(for engine: AIEngine, _ subject: String) -> String {
+        engine == .local ? "\(subject), abstract wallpaper art, smooth, detailed, high quality" : finalPrompt(subject)
+    }
+
     // MARK: Making
 
     /// Makes one wallpaper. Leave `custom` empty to use a prompt built from your likes.
     func generate(prompt custom: String?) async {
         guard !busy else { return }
-        guard ready else { message = AIError.needsKey(current.title).localizedDescription; return }
+        guard ready else {
+            message = current == .local ? LocalError.notInstalled.localizedDescription : AIError.needsKey(current.title).localizedDescription
+            return
+        }
         // A paid engine has a monthly limit, so nothing can quietly run up a bill.
         let month = String(ISO8601DateFormatter().string(from: Date()).prefix(7))
         if engine.settings.aiMonth != month {
@@ -470,18 +486,18 @@ final class AIStudio: ObservableObject {
         do {
             var data: Data
             do {
-                data = try await AIProvider.image(used, prompt: finalPrompt(subject), credentials: credentials)
+                data = try await AIProvider.image(used, prompt: prompt(for: used, subject), credentials: credentials)
             } catch AIError.busy where used == .pollinations {
                 // The free service allows about one picture a minute: wait, then try once more.
                 message = "The free service is busy. Waiting a minute, then trying again..."
                 try await Task.sleep(nanoseconds: 50_000_000_000)
                 message = nil
-                data = try await AIProvider.image(used, prompt: finalPrompt(subject), credentials: credentials)
+                data = try await AIProvider.image(used, prompt: prompt(for: used, subject), credentials: credentials)
             }
             if used.isPaid { engine.settings.aiMonthCount += 1 }
             let id = String(UUID().uuidString.prefix(8)).lowercased()
             let output = folder.appendingPathComponent("\(id).jpg")
-            try await Upscaler.makeWallpaper(from: data, to: output, grain: used == .pollinations, trim: used == .pollinations ? 0.07 : 0)
+            try await Upscaler.makeWallpaper(from: data, to: output, grain: used == .pollinations || used == .local, trim: used == .pollinations ? 0.07 : 0)
             let item = GeneratedItem(id: id, file: output.lastPathComponent, prompt: subject, engine: used.rawValue, createdAt: Date())
             if automatic {
                 if engine.importPhotos([output], kind: "made") > 0 {
@@ -574,7 +590,7 @@ struct AICard: View {
         case .fal: return $engine.settings.falKey
         case .cloudflare: return $engine.settings.cloudflareKey
         case .siliconflow: return $engine.settings.siliconflowKey
-        case .pollinations: return .constant("")
+        case .pollinations, .local: return .constant("")
         }
     }
 
@@ -591,6 +607,9 @@ struct AICard: View {
                     .font(Typo.small).foregroundColor(Theme.text2)
                     .fixedSize(horizontal: false, vertical: true)
 
+                if ai.current == .local {
+                    LocalModelRow()
+                }
                 if ai.current.needsKey {
                     if ai.current.needsAccount {
                         GlassTextField(placeholder: "Cloudflare Account ID", text: $engine.settings.cloudflareAccount)
@@ -632,7 +651,7 @@ struct AICard: View {
                 HStack(spacing: 6) {
                     Text(ai.current.needsKey
                          ? "Only your words are sent. Your key stays in the Keychain."
-                         : "Only your words are sent. No photos or library details.")
+                         : (ai.current == .local ? "Nothing leaves your Mac." : "Only your words are sent. No photos or library details."))
                         .font(Typo.small).foregroundColor(Theme.text3)
                     Button("Terms") {
                         if let url = URL(string: ai.current.termsPage) { NSWorkspace.shared.open(url) }

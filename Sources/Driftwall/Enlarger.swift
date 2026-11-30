@@ -85,7 +85,7 @@ enum Enlarger {
 // MARK: - Downloading
 
 /// Downloads one file and reports progress.
-private final class FileDownloader: NSObject, URLSessionDownloadDelegate, @unchecked Sendable {
+final class FileDownloader: NSObject, URLSessionDownloadDelegate, @unchecked Sendable {
     private let progress: @Sendable (Double) -> Void
     private let limit: Int64
     private var continuation: CheckedContinuation<URL, Error>?
