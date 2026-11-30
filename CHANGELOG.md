@@ -2,32 +2,39 @@
 
 ## 0.1.4
 
-- Styles: each row now shows the pictures that are coming next, not ones you already have. Press a row for a side panel with the same preview, how often it runs, its own filters, when it runs, and Pin, Move, Share and Remove
-- Styles: self-tuning "How often". Styles whose pictures you keep appear more, ones you skip appear less (switch in Settings)
-- Styles: a style that has run dry is swapped before it empties your options, with Undo. A strip of recent changes also has Undo
-- Styles: per-style filters (leave out words, colour, fewest saves) and a schedule: always, day, night, Light mode or Dark mode
-- Styles: suggestions come from the tags and colours of pictures you keep, shown as cards with a look at what they bring
-- Styles: starter packs, plus pin and reorder
-- Household: share a style (words and filters only, no pictures), and a switch to add shared wallpapers automatically
-- Library: collections, a colour filter, and an option to only change to wallpapers in one collection
-- Settings: Match the light picks brighter wallpapers in Light mode or by day, darker ones in Dark mode or at night
-- Free AI pictures: the logo in the corner is cropped off
-- Optional AI enlarging (Settings): download a small Real-ESRGAN model once (2 MB Fast or 31 MB Best) and it enlarges new pictures on your Mac instead of stretching them. 1080p photos are then used too. Off or removed, Driftwall enlarges as before
-- Optional "On this Mac" pictures (Create): download SD-Turbo once (about 2.5 GB, checked against fixed checksums, can be resumed and removed) and make AI wallpapers on your Mac with nothing sent anywhere. Works best with AI enlarging on
-- Settings: "Sharpen after enlarging" (Off, Light, Medium, Strong) adds crispness to enlarged photos and AI wallpapers
-- Faster and lighter: AI enlarging reads the model's answer with a lookup table and no longer copies the 4K result; library thumbnails decode a few at a time, once each, off the main thread; colour and brightness come from one small decode instead of two; learning from likes saves once per change instead of once per word; the On this Mac model stays loaded for 90 seconds between pictures, then frees its memory
-- Every wallpaper shows where it came from, with a link to the original page and photographer credit for Unsplash
+A big update to Styles, plus optional AI that runs entirely on your Mac.
+
+### Styles
+- Each style shows the pictures coming next, not ones you already have. Click a style to open a side panel with a larger preview, how often it runs, its own filters, when it runs, and Pin, Move, Share and Remove
+- "How often" can tune itself: styles whose pictures you keep come up more, ones you skip come up less (switch it off in Settings)
+- A style that has run out of new pictures is swapped for another before you run short, with Undo. A strip of recent changes lets you undo those too
+- Filters for each style: leave out words, pick a colour, set the fewest saves. Each style can also run always, by day, at night, or in Light or Dark mode
+- Suggestions now come from the tags and colours of pictures you keep, shown as cards
+- Starter packs, and you can pin and reorder styles
+
+### Library and household
+- Collections, a colour filter, and an option to change only to wallpapers in one collection
+- Share a style with your household (only the words and filters, no pictures), and a switch to add shared wallpapers automatically
+- Every wallpaper shows where it came from, with a link to the original page and credit for Unsplash photographers
+
+### AI on your Mac (optional)
+- **AI enlarging** (Settings): a one-time download (Fast about 2 MB, Best about 31 MB) that enlarges pictures with AI instead of stretching them, so smaller 1080p photos can be used too. Turn it off or remove it and Driftwall enlarges as before
+- **Sharpen after enlarging** (Settings): Off, Light, Medium or Strong, for photos and AI wallpapers that come out soft
+- **On this Mac** (Create): make AI wallpapers on your Mac with nothing sent anywhere. A one-time download of about 2.5 GB that is checked when it arrives, picks up where it left off if interrupted, and can be removed. Works best with AI enlarging on
+
+### Other changes
+- Match the light (Settings): brighter wallpapers in Light mode or by day, darker ones in Dark mode or at night
+- Free AI pictures no longer show the service's logo in the corner
+- Faster and lighter: smoother scrolling in a big library, quicker AI enlarging using less memory, and the On this Mac model frees its memory soon after use
 
 ## 0.1.3
 
 - Styles page redesigned: a bar showing how your picks are split between styles, filter chips (All, On, Off, Mine) and search, styles you have switched off tucked into a Paused group, and the share each style gets shown on its row
-- Styles: when a style has nothing new left, Driftwall swaps it for one you are more likely to like, with Undo
+- Styles: when a style has nothing new left, Driftwall swaps it for an idea you are more likely to like, with Undo
 - Styles: the add box groups its ideas into Look and Subject
 - AI wallpapers: the setup panel is tidier, with a short description and numbered steps that fold away once your key is in
+- Swap for another idea now offers Undo. A swapped-out idea is never suggested again, and nothing is swapped when the cause is a network problem
 - Removed the "Added from previews" status line and the extra "Open" label
-
-- Styles: when a style has nothing new left, Driftwall replaces it with an idea based on what you like and offers Undo. It never suggests the old idea again, and never swaps when a network problem is the cause
-- Swap for another idea now also offers Undo
 
 ## 0.1.2
 
