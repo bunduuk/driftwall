@@ -101,19 +101,7 @@ struct LibraryPage: View {
                     Button { naming = true } label: { Label("New collection", systemImage: "plus") }
                         .buttonStyle(GhostButtonStyle())
                 }
-                Menu {
-                    Button("Any colour") { colourHex = nil }
-                    ForEach(WallColors.hexes, id: \.self) { hex in
-                        Button { colourHex = hex } label: { Label(hex, systemImage: "circle.fill") }
-                    }
-                } label: {
-                    HStack(spacing: 6) {
-                        Circle().fill(colourHex.map { WallColors.color($0) } ?? Color.white.opacity(0.15))
-                            .frame(width: 12, height: 12)
-                        Text(colourHex == nil ? "Colour" : "#\(colourHex ?? "")").font(Typo.small)
-                    }
-                }
-                .menuStyle(.borderlessButton).fixedSize()
+                ColourPicker(selection: $colourHex)
             }
             if let collection = activeCollection {
                 HStack(spacing: 10) {

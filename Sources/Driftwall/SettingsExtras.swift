@@ -30,7 +30,17 @@ struct LearningGroup: View {
     @EnvironmentObject var engine: Engine
 
     var body: some View {
-        SettingsGroup(title: "Learning") {
+        SettingsGroup(title: "Styles and learning") {
+            SettingRow(title: "Self-tune how often", detail: "Styles whose pictures you keep show more, ones you skip show less.") {
+                Toggle("", isOn: $engine.settings.autoTune)
+                    .labelsHidden().toggleStyle(.switch).tint(Theme.orange)
+            }
+            Divider().overlay(Color.white.opacity(0.08))
+            SettingRow(title: "Swap styles that run dry", detail: "A style with nothing new is swapped for a suggestion. Undo is in Styles.") {
+                Toggle("", isOn: $engine.settings.autoSwapDry)
+                    .labelsHidden().toggleStyle(.switch).tint(Theme.orange)
+            }
+            Divider().overlay(Color.white.opacity(0.08))
             SettingRow(title: "Learn from my likes",
                        detail: "Liked styles and colours show up more, disliked ones less. Each heart also downloads a couple of similar wallpapers.") {
                 Toggle("", isOn: $engine.settings.learnFromLikes)
@@ -55,6 +65,7 @@ struct LearningGroup: View {
                             ForEach(engine.learnedColors, id: \.self) { hex in
                                 Circle().fill(WallColors.color(hex)).frame(width: 18, height: 18)
                                     .overlay(Circle().stroke(Color.white.opacity(0.3)))
+                                    .help(WallColors.name(hex))
                             }
                         }
                     }

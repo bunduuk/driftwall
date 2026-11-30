@@ -68,3 +68,70 @@ enum WallColors {
         return weights.max { $0.value < $1.value }?.key
     }
 }
+
+extension WallColors {
+    /// Plain names for Wallhaven's colours, so nobody has to read a hex code.
+    static func name(_ hex: String) -> String {
+        let names: [String: String] = [
+            "660000": "Maroon", "990000": "Dark red", "cc0000": "Red", "cc3333": "Light red", "ea4c88": "Pink",
+            "993399": "Purple", "663399": "Violet", "333399": "Indigo", "0066cc": "Blue", "0099cc": "Sky blue",
+            "66cccc": "Aqua", "77cc33": "Lime", "669900": "Green", "336600": "Forest", "666600": "Olive",
+            "999900": "Moss", "cccc33": "Lemon", "ffff00": "Yellow", "ffcc33": "Gold", "ff9900": "Orange",
+            "ff6600": "Deep orange", "cc6633": "Copper", "996633": "Brown", "663300": "Dark brown",
+            "000000": "Black", "999999": "Grey", "cccccc": "Silver", "ffffff": "White", "424153": "Slate",
+        ]
+        return names[hex] ?? "Custom"
+    }
+}
+
+/// A colour button that opens a grid of round swatches. Hover one to see its name.
+struct ColourPicker: View {
+    @Binding var selection: String?
+    @State private var open = false
+
+    var body: some View {
+        Button { open.toggle() } label: {
+            HStack(spacing: 7) {
+                Circle()
+                    .fill(selection.map { WallColors.color($0) } ?? Color.white.opacity(0.15))
+                    .frame(width: 14, height: 14)
+                    .overlay(Circle().stroke(Color.white.opacity(0.35), lineWidth: 1))
+                Text(selection.map { WallColors.name($0) } ?? "Any colour").font(Typo.small)
+                Image(systemName: "chevron.down").font(.system(size: 9, weight: .semibold))
+            }
+            .foregroundColor(.white)
+            .padding(.horizontal, 10).padding(.vertical, 6)
+            .background(Color.white.opacity(0.08), in: Capsule())
+        }
+        .buttonStyle(.plain)
+        .popover(isPresented: $open, arrowEdge: .bottom) {
+            VStack(alignment: .leading, spacing: 12) {
+                Button {
+                    selection = nil
+                    open = false
+                } label: {
+                    Label("Any colour", systemImage: selection == nil ? "checkmark" : "circle.dashed")
+                        .font(Typo.small)
+                }
+                .buttonStyle(.plain)
+                LazyVGrid(columns: Array(repeating: GridItem(.fixed(28), spacing: 8), count: 7), spacing: 8) {
+                    ForEach(WallColors.hexes, id: \.self) { hex in
+                        Button {
+                            selection = hex
+                            open = false
+                        } label: {
+                            Circle()
+                                .fill(WallColors.color(hex))
+                                .frame(width: 26, height: 26)
+                                .overlay(Circle().stroke(Color.white.opacity(selection == hex ? 0.95 : 0.25),
+                                                         lineWidth: selection == hex ? 2.5 : 1))
+                        }
+                        .buttonStyle(.plain)
+                        .help(WallColors.name(hex))
+                    }
+                }
+            }
+            .padding(16)
+        }
+    }
+}

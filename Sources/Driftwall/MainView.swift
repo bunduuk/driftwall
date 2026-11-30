@@ -486,7 +486,7 @@ struct SettingsGroup<Content: View>: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
             Text(title.uppercased()).font(Typo.label).foregroundColor(Theme.text2).tracking(1)
-            VStack(alignment: .leading, spacing: 16) { content }
+            VStack(alignment: .leading, spacing: 14) { content }
                 .card()
         }
     }
@@ -558,19 +558,23 @@ struct SettingsPage: View {
                     GlassMenu(selection: $engine.settings.intervalMinutes,
                               options: intervals.map { ($0, "Every " + intervalLabel($0)) }, width: 170)
                 }
-                SettingRow(title: "When the charger connects") {
-                    Toggle("", isOn: $engine.settings.changeOnPlugIn)
-                        .labelsHidden().toggleStyle(.switch).tint(Theme.orange)
+                divider
+                VStack(alignment: .leading, spacing: 10) {
+                    Text("Also change when").font(Typo.bodyStrong)
+                    FlowLayout(spacing: 8) {
+                        FilterChip(title: "Charger connects", selected: engine.settings.changeOnPlugIn) {
+                            engine.settings.changeOnPlugIn.toggle()
+                        }
+                        FilterChip(title: "Charger disconnects", selected: engine.settings.changeOnUnplug) {
+                            engine.settings.changeOnUnplug.toggle()
+                        }
+                        FilterChip(title: "Mac wakes or unlocks", selected: engine.settings.changeOnWake) {
+                            engine.settings.changeOnWake.toggle()
+                        }
+                    }
                 }
-                SettingRow(title: "When the charger disconnects") {
-                    Toggle("", isOn: $engine.settings.changeOnUnplug)
-                        .labelsHidden().toggleStyle(.switch).tint(Theme.orange)
-                }
-                SettingRow(title: "When the Mac wakes or unlocks", detail: "A fresh wallpaper each time you sit down.") {
-                    Toggle("", isOn: $engine.settings.changeOnWake)
-                        .labelsHidden().toggleStyle(.switch).tint(Theme.orange)
-                }
-                SettingRow(title: "Match the light", detail: "Pick brighter wallpapers in Light mode or by day, darker ones in Dark mode or at night.") {
+                divider
+                SettingRow(title: "Match the light", detail: "Brighter pictures in Light mode or by day, darker at night.") {
                     GlassMenu(selection: $engine.settings.matchMode, options: [
                         (value: "off", label: "Off"),
                         (value: "appearance", label: "Light and Dark mode"),
@@ -580,14 +584,6 @@ struct SettingsPage: View {
             }
 
             SettingsGroup(title: "Library") {
-                SettingRow(title: "Self-tune how often", detail: "Styles whose pictures you keep show up more, ones you skip show up less.") {
-                    Toggle("", isOn: $engine.settings.autoTune)
-                        .labelsHidden().toggleStyle(.switch).tint(Theme.orange)
-                }
-                SettingRow(title: "Swap styles that run dry", detail: "When a style stops finding new pictures, it is swapped for a suggestion. Undo is in Styles.") {
-                    Toggle("", isOn: $engine.settings.autoSwapDry)
-                        .labelsHidden().toggleStyle(.switch).tint(Theme.orange)
-                }
                 SettingRow(title: "Download new wallpapers", detail: "Off keeps only what you have.") {
                     Toggle("", isOn: Binding(
                         get: { !engine.settings.refillPaused },
@@ -598,10 +594,12 @@ struct SettingsPage: View {
                     ))
                     .labelsHidden().toggleStyle(.switch).tint(Theme.orange)
                 }
-                SettingRow(title: "Quality", detail: "Based on Wallhaven saves.") {
+                divider
+                SettingRow(title: "Quality", detail: "Fewest Wallhaven saves a picture needs.") {
                     GlassMenu(selection: $engine.settings.minFavorites,
                               options: [(0, "Any"), (50, "Good"), (150, "Great"), (400, "Best")], width: 120)
                 }
+                divider
                 SettingRow(title: "Storage limit",
                            detail: String(format: "Using %.1f GB. You choose what to delete when it fills.", engine.usedGB)) {
                     ValueStepper(
@@ -610,7 +608,8 @@ struct SettingsPage: View {
                         onPlus: { engine.settings.storageLimitGB = min(200, engine.settings.storageLimitGB + 1) }
                     )
                 }
-                SettingRow(title: "Upscale smaller wallpapers to 4K", detail: "Lets Driftwall also use pictures a bit smaller than 4K, and sharpens them up. Built in. Your own photos' originals are never changed.") {
+                divider
+                SettingRow(title: "Use smaller pictures too", detail: "Also takes pictures a bit under 4K and enlarges them. Your originals are never changed.") {
                     Toggle("", isOn: Binding(
                         get: { engine.settings.upscaleImports },
                         set: { on in
@@ -620,6 +619,7 @@ struct SettingsPage: View {
                     ))
                     .labelsHidden().toggleStyle(.switch).tint(Theme.orange)
                 }
+                divider
                 SettingRow(title: "Start fresh", detail: "Keeps liked and on-screen wallpapers.") {
                     Button("Replace library...") { confirmReplace() }
                         .buttonStyle(GhostButtonStyle())
@@ -653,6 +653,8 @@ struct SettingsPage: View {
             UpdatesGroup()
         }
     }
+
+    private var divider: some View { Divider().overlay(Color.white.opacity(0.08)) }
 
     private var loginDetail: String? {
         if !LaunchAtLogin.isAvailable { return "Install the app first: ./build-app.sh" }

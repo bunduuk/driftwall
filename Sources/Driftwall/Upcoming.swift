@@ -82,15 +82,20 @@ struct UpcomingThumb: View {
     let item: Wallhaven.Item
     var size = CGSize(width: 56, height: 36)
     @State private var image: NSImage?
+    @State private var box = FrameBox()
 
     var body: some View {
         Color.white.opacity(0.06)
             .frame(width: size.width, height: size.height)
+            .liveFrame(box)
             .overlay {
                 if let image { Image(nsImage: image).resizable().scaledToFill() }
             }
             .clipShape(RoundedRectangle(cornerRadius: 8, style: .continuous))
             .overlay(RoundedRectangle(cornerRadius: 8, style: .continuous).stroke(Color.black.opacity(0.4), lineWidth: 1.5))
+            .contentShape(RoundedRectangle(cornerRadius: 8, style: .continuous))
+            .onTapGesture { Navigation.shared.expand(.remote(item), from: box.frame, radius: 8) }
+            .tip("Click to see it large")
             .task(id: item.id) {
                 image = await RemoteImageStore.shared.image(item.thumbs.small, maxPixel: 220)
             }

@@ -386,6 +386,12 @@ struct StylesPage: View {
     }
 
     var body: some View {
+        GeometryReader { geo in
+            pageBody(pushes: geo.size.width > 1150)
+        }
+    }
+
+    private func pageBody(pushes: Bool) -> some View {
         ZStack(alignment: .topTrailing) {
             PageScaffold {
                 PageHeader(title: "Styles", subtitle: "What your wallpapers are about. Pick a style to see what it brings next and change how it works.")
@@ -563,7 +569,7 @@ struct StylesPage: View {
                     if ideaOrder.isEmpty { ideaOrder = Style.examples.map { $0.id }.shuffled() }
                 }
             }
-            .padding(.trailing, detailStyle == nil ? 0 : 424)
+            .padding(.trailing, (detailStyle == nil || !pushes) ? 0 : 424)
 
             if let style = detailStyle {
                 StyleDetailPanel(style: style) {
@@ -780,7 +786,7 @@ struct MixBar: View {
 }
 
 /// One style, one light row: a look at what it brings next, how it is going, and its switch.
-/// Press it to open the side panel.
+/// Click a picture to see it large. Press the name to open the side panel.
 struct StyleRow: View {
     @EnvironmentObject var engine: Engine
     let style: Style
@@ -813,30 +819,29 @@ struct StyleRow: View {
         }
     }
 
-    /// "5 in your library · 2 unseen · You keep 8 in 10 · the words", so you can tell how a style is going.
+    /// "5 in library · 2 unseen · You keep 8 in 10", so you can tell how a style is going.
     private var subtitle: String {
         var parts: [String] = []
         let owned = mine
         if !owned.isEmpty {
-            parts.append("\(owned.count) in your library")
+            parts.append("\(owned.count) in library")
             let unseen = owned.filter { $0.timesShown == 0 }.count
             if unseen > 0 { parts.append("\(unseen) unseen") }
         }
         if let rate = engine.keepRate(for: style) { parts.append("You keep \(rate.kept) in \(rate.total)") }
-        parts.append(style.query)
-        return parts.joined(separator: " · ")
+        return parts.isEmpty ? style.query : parts.joined(separator: " · ")
     }
 
     var body: some View {
         HStack(spacing: 14) {
+            UpcomingStrip(style: style)
+                .fixedSize()
+                .opacity(enabled.wrappedValue ? 1 : 0.45)
             Button(action: onTap) {
-                HStack(spacing: 14) {
-                    UpcomingStrip(style: style)
-                        .opacity(enabled.wrappedValue ? 1 : 0.45)
-                        .tip("What this style brings next")
+                HStack(spacing: 10) {
                     VStack(alignment: .leading, spacing: 2) {
                         HStack(spacing: 6) {
-                            Text(style.displayName).font(Typo.cardTitle)
+                            Text(style.displayName).font(Typo.cardTitle).lineLimit(1)
                             if engine.isPinned(style) {
                                 Image(systemName: "pin.fill").font(.system(size: 10)).foregroundColor(Theme.orange)
                             }
@@ -851,11 +856,13 @@ struct StyleRow: View {
                             .font(Typo.small).foregroundColor(Theme.text2)
                             .lineLimit(1)
                     }
+                    .layoutPriority(1)
                     Spacer(minLength: 0)
                     if let share {
                         Text("\(Int((share * 100).rounded()))%")
                             .font(.system(size: 12, weight: .semibold))
                             .foregroundColor(Theme.text2)
+                            .lineLimit(1).fixedSize()
                             .padding(.horizontal, 9).padding(.vertical, 3)
                             .background(Color.white.opacity(0.08), in: Capsule())
                             .tip("Share of your picks")
@@ -951,10 +958,11 @@ struct RecentChanges: View {
 }
 
 
-/// The side panel for one style: what comes next, how often, its filters, when it runs, and what to do with it.
+/// The side panel for one style: what comes next, how it runs, and what to do with it.
 struct StyleDetailPanel: View {
     @EnvironmentObject var engine: Engine
     @ObservedObject private var household = Household.shared
+    @ObservedObject private var upcoming = Upcoming.shared
     let style: Style
     let onClose: () -> Void
     @State private var excludeText = ""
@@ -963,9 +971,9 @@ struct StyleDetailPanel: View {
     private var weight: Int { engine.settings.weights[style.id] ?? style.weight }
     private var tweak: StyleTweak { engine.settings.styleTweaks[style.id] ?? StyleTweak() }
 
-    private var colourBinding: Binding<String> {
-        Binding(get: { tweak.colour ?? "" },
-                set: { value in engine.setTweak(style.id) { $0.colour = value.isEmpty ? nil : value } })
+    private var colourBinding: Binding<String?> {
+        Binding(get: { tweak.colour },
+                set: { value in engine.setTweak(style.id) { $0.colour = value } })
     }
     private var scheduleBinding: Binding<String> {
         Binding(get: { tweak.schedule ?? "" },
@@ -974,6 +982,18 @@ struct StyleDetailPanel: View {
     private var savesBinding: Binding<Int> {
         Binding(get: { tweak.minSaves ?? engine.settings.minFavorites },
                 set: { value in engine.setTweak(style.id) { $0.minSaves = max(0, min(2000, value)) } })
+    }
+
+    /// The pictures this style would bring next, minus anything you already added or turned down.
+    private var coming: [Wallhaven.Item] {
+        let hidden = Set(engine.settings.hiddenItems)
+        let owned = Set(engine.entries.map { $0.id })
+        return (upcoming.items[style.id] ?? []).filter { !hidden.contains($0.id) && !owned.contains($0.id) }
+    }
+
+    private func commitWords() {
+        let current = tweak.exclude ?? ""
+        if excludeText != current { engine.setTweak(style.id) { $0.exclude = excludeText } }
     }
 
     private func remove() {
@@ -985,104 +1005,126 @@ struct StyleDetailPanel: View {
         }
     }
 
-    private func label(_ text: String) -> some View {
-        Text(text).font(Typo.label).foregroundColor(Theme.text3).tracking(1)
+    private func section<Content: View>(_ title: String, @ViewBuilder _ content: () -> Content) -> some View {
+        VStack(alignment: .leading, spacing: 10) {
+            Text(title).font(Typo.label).foregroundColor(Theme.text3).tracking(1)
+            content()
+        }
     }
+
+    private func row<Control: View>(_ title: String, _ detail: String? = nil, @ViewBuilder control: () -> Control) -> some View {
+        HStack(alignment: .center, spacing: 12) {
+            VStack(alignment: .leading, spacing: 2) {
+                Text(title).font(Typo.bodyStrong)
+                if let detail {
+                    Text(detail).font(Typo.small).foregroundColor(Theme.text3)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+            }
+            Spacer(minLength: 8)
+            control()
+        }
+    }
+
+    private var line: some View { Divider().overlay(Color.white.opacity(0.08)) }
 
     var body: some View {
         ScrollView {
-            VStack(alignment: .leading, spacing: 16) {
+            VStack(alignment: .leading, spacing: 22) {
                 HStack(alignment: .top) {
                     VStack(alignment: .leading, spacing: 2) {
-                        Text(style.displayName).font(Typo.title)
-                        Text(style.query).font(Typo.small).foregroundColor(Theme.text2)
+                        Text(style.displayName).font(Typo.title).lineLimit(2)
+                        Text(style.query).font(Typo.small).foregroundColor(Theme.text2).lineLimit(1)
                     }
-                    Spacer()
+                    Spacer(minLength: 8)
                     Button(action: onClose) { Image(systemName: "xmark") }
                         .buttonStyle(GhostButtonStyle())
                         .tip("Close")
                 }
 
-                VStack(alignment: .leading, spacing: 8) {
-                    label("COMING NEXT")
-                    UpcomingStrip(style: style, size: CGSize(width: 96, height: 60))
-                        .padding(.leading, 4)
-                    Text("Pictures from this style you have not got yet.")
-                        .font(Typo.small).foregroundColor(Theme.text3)
-                }
-
-                VStack(alignment: .leading, spacing: 8) {
-                    label("HOW OFTEN")
-                    HStack(spacing: 10) {
-                        ValueStepper(
-                            text: "\(weight)",
-                            onMinus: { engine.settings.weights[style.id] = max(1, weight - 1) },
-                            onPlus: { engine.settings.weights[style.id] = min(5, weight + 1) },
-                            minusTip: "Show less often", plusTip: "Show more often")
-                        if let rate = engine.keepRate(for: style) {
-                            Text("You keep \(rate.kept) in \(rate.total)").font(Typo.small).foregroundColor(Theme.text2)
+                section("COMING NEXT") {
+                    if coming.isEmpty {
+                        Text(upcoming.empty.contains(style.id) ? "Nothing new for this style right now." : "Looking for pictures...")
+                            .font(Typo.small).foregroundColor(Theme.text2)
+                            .frame(maxWidth: .infinity, minHeight: 60)
+                    } else {
+                        LazyVGrid(columns: [GridItem(.flexible(), spacing: 10), GridItem(.flexible(), spacing: 10)], spacing: 10) {
+                            ForEach(coming) { item in
+                                PreviewThumb(
+                                    item: item,
+                                    onAdd: {
+                                        engine.addFromPreview(item, style: style)
+                                        Task {
+                                            try? await Task.sleep(nanoseconds: 3_000_000_000)
+                                            Upcoming.shared.refresh(style.id)
+                                        }
+                                    },
+                                    onRemove: {
+                                        engine.settings.hiddenItems.append(item.id)
+                                        Upcoming.shared.refresh(style.id)
+                                    })
+                            }
                         }
-                    }
-                    if engine.settings.autoTune {
-                        Text("Driftwall nudges this up or down as you keep or skip its pictures.")
+                        Text("Click one to see it large. Hover for Add or Not for me.")
                             .font(Typo.small).foregroundColor(Theme.text3)
                     }
                 }
 
-                VStack(alignment: .leading, spacing: 8) {
-                    label("FILTERS FOR THIS STYLE")
-                    GlassTextField(placeholder: "Leave out words, like people text", text: $excludeText)
-                        .onSubmit { engine.setTweak(style.id) { $0.exclude = excludeText } }
-                    HStack(spacing: 10) {
-                        Text("Colour").font(Typo.small).foregroundColor(Theme.text2)
-                        Menu {
-                            Button("Any colour") { colourBinding.wrappedValue = "" }
-                            ForEach(WallColors.hexes, id: \.self) { hex in
-                                Button { colourBinding.wrappedValue = hex } label: {
-                                    Label(hex, systemImage: "circle.fill")
-                                }
-                            }
-                        } label: {
-                            HStack(spacing: 6) {
-                                Circle()
-                                    .fill(tweak.colour.map { WallColors.color($0) } ?? Color.white.opacity(0.15))
-                                    .frame(width: 14, height: 14)
-                                Text(tweak.colour == nil ? "Any" : "#\(tweak.colour ?? "")").font(Typo.small)
-                            }
+                section("HOW IT RUNS") {
+                    VStack(alignment: .leading, spacing: 12) {
+                        row("How often", engine.keepRate(for: style).map { "You keep \($0.kept) in \($0.total)" }) {
+                            ValueStepper(
+                                text: "\(weight)",
+                                onMinus: { engine.settings.weights[style.id] = max(1, weight - 1) },
+                                onPlus: { engine.settings.weights[style.id] = min(5, weight + 1) },
+                                minusTip: "Show less often", plusTip: "Show more often")
                         }
-                        .menuStyle(.borderlessButton).fixedSize()
-                    }
-                    HStack(spacing: 10) {
-                        Text("Fewest saves").font(Typo.small).foregroundColor(Theme.text2)
-                        ValueStepper(
-                            text: "\(savesBinding.wrappedValue)",
-                            onMinus: { savesBinding.wrappedValue -= 10 },
-                            onPlus: { savesBinding.wrappedValue += 10 },
-                            minusTip: "Allow less popular pictures", plusTip: "Only more popular pictures")
-                    }
-                    if !tweak.isEmpty {
-                        Button("Clear filters") {
-                            excludeText = ""
-                            engine.setTweak(style.id) { $0 = StyleTweak() }
+                        line
+                        row("When") {
+                            GlassMenu(selection: scheduleBinding, options: [
+                                (value: "", label: "Always"),
+                                (value: "day", label: "Daytime"),
+                                (value: "night", label: "Night"),
+                                (value: "light", label: "In Light mode"),
+                                (value: "dark", label: "In Dark mode"),
+                            ], width: 150)
                         }
-                        .buttonStyle(GhostButtonStyle())
                     }
+                    .card(padding: 14)
                 }
 
-                VStack(alignment: .leading, spacing: 8) {
-                    label("WHEN")
-                    GlassMenu(selection: scheduleBinding, options: [
-                        (value: "", label: "Always"),
-                        (value: "day", label: "Daytime"),
-                        (value: "night", label: "Night"),
-                        (value: "light", label: "In Light mode"),
-                        (value: "dark", label: "In Dark mode"),
-                    ], width: 190)
+                section("FILTERS") {
+                    VStack(alignment: .leading, spacing: 12) {
+                        row("Colour") { ColourPicker(selection: colourBinding) }
+                        line
+                        row("Fewest saves", "Higher means only popular pictures") {
+                            ValueStepper(
+                                text: "\(savesBinding.wrappedValue)",
+                                onMinus: { savesBinding.wrappedValue -= 10 },
+                                onPlus: { savesBinding.wrappedValue += 10 },
+                                minusTip: "Allow less popular pictures", plusTip: "Only more popular pictures")
+                        }
+                        line
+                        VStack(alignment: .leading, spacing: 8) {
+                            Text("Leave out words").font(Typo.bodyStrong)
+                            GlassTextField(placeholder: "For example: people text", text: $excludeText)
+                                .frame(maxWidth: .infinity)
+                                .onSubmit { commitWords() }
+                            Text("Press Return to apply.").font(Typo.small).foregroundColor(Theme.text3)
+                        }
+                        if !tweak.isEmpty {
+                            Button("Clear filters") {
+                                excludeText = ""
+                                engine.setTweak(style.id) { $0 = StyleTweak() }
+                            }
+                            .buttonStyle(GhostButtonStyle())
+                        }
+                    }
+                    .card(padding: 14)
                 }
 
-                VStack(alignment: .leading, spacing: 8) {
-                    label("ORGANISE")
-                    HStack(spacing: 8) {
+                section("MANAGE") {
+                    FlowLayout(spacing: 8) {
                         Button { engine.togglePin(style) } label: {
                             Label(engine.isPinned(style) ? "Unpin" : "Pin to top",
                                   systemImage: engine.isPinned(style) ? "pin.slash" : "pin")
@@ -1092,13 +1134,11 @@ struct StyleDetailPanel: View {
                             .buttonStyle(GhostButtonStyle()).tip("Move up")
                         Button { withAnimation { engine.move(style, by: 1) } } label: { Image(systemName: "arrow.down") }
                             .buttonStyle(GhostButtonStyle()).tip("Move down")
-                    }
-                    HStack(spacing: 8) {
                         Button { household.shareStyle(engine.allStyles.first { $0.id == style.id } ?? style) } label: {
-                            Label("Share with household", systemImage: "person.2")
+                            Label("Share", systemImage: "person.2")
                         }
                         .buttonStyle(GhostButtonStyle())
-                        .tip("Sends the words and filters, never any pictures")
+                        .tip("Sends the words and filters to your household, never any pictures")
                         Button { remove() } label: { Label("Remove", systemImage: "trash") }
                             .buttonStyle(GhostButtonStyle())
                             .tip("You can undo straight after")
@@ -1109,14 +1149,15 @@ struct StyleDetailPanel: View {
         }
         .frame(width: 396)
         .frame(maxHeight: .infinity, alignment: .top)
-        .background(Color.black.opacity(0.35), in: RoundedRectangle(cornerRadius: 18, style: .continuous))
+        .background(Color(red: 0.06, green: 0.08, blue: 0.09), in: RoundedRectangle(cornerRadius: 18, style: .continuous))
         .overlay(RoundedRectangle(cornerRadius: 18, style: .continuous).stroke(Color.white.opacity(0.1)))
+        .shadow(color: .black.opacity(0.4), radius: 16, x: -4)
         .onAppear {
             if !loaded { excludeText = tweak.exclude ?? ""; loaded = true }
         }
+        .onDisappear { commitWords() }
     }
 }
-
 
 /// A small picture of one of your own wallpapers from this style. Loaded from your Mac, so it is instant.
 private struct MiniThumb: View {
