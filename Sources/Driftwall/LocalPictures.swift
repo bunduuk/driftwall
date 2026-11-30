@@ -577,7 +577,7 @@ struct LocalModelRow: View {
         switch models.state {
         case .missing: return "Not downloaded. It needs about 2.5 GB of space, once."
         case .downloading: return "Downloading. Keep Driftwall open until it finishes."
-        case .installed: return "Ready. Pictures are made on this Mac, about 512 pixels square, then enlarged."
+        case .installed: return "Ready. Made on this Mac at 512 pixels, then enlarged."
         case .failed(let message): return message
         }
     }
@@ -603,6 +603,17 @@ struct LocalModelRow: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
             SettingRow(title: "Picture model", detail: status) { control }
+            HStack(spacing: 6) {
+                Text("SD-Turbo by Stability AI. Nothing leaves your Mac.")
+                    .font(Typo.small).foregroundColor(Theme.text3)
+                Button("Terms") {
+                    if let url = URL(string: AIEngine.local.termsPage) { NSWorkspace.shared.open(url) }
+                }
+                .buttonStyle(.plain)
+                .font(Typo.small).foregroundColor(Theme.text2)
+                .tip("The licence for the SD-Turbo model")
+                Spacer(minLength: 0)
+            }
             if !enlargerOn {
                 SettingsNote(text: "These pictures start small, so turn on AI enlarging in Settings to keep them sharp at 4K.",
                              icon: "exclamationmark.triangle")

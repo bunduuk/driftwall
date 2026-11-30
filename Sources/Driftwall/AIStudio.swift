@@ -650,10 +650,11 @@ struct AICard: View {
                         .font(Typo.small).foregroundColor(Theme.text2)
                         .fixedSize(horizontal: false, vertical: true)
                 }
+                if ai.current != .local {
                 HStack(spacing: 6) {
                     Text(ai.current.needsKey
                          ? "Only your words are sent. Your key stays in the Keychain."
-                         : (ai.current == .local ? "Nothing leaves your Mac." : "Only your words are sent. No photos or library details."))
+                         : "Only your words are sent. No photos or library details.")
                         .font(Typo.small).foregroundColor(Theme.text3)
                     Button("Terms") {
                         if let url = URL(string: ai.current.termsPage) { NSWorkspace.shared.open(url) }
@@ -661,6 +662,7 @@ struct AICard: View {
                     .buttonStyle(.plain)
                     .font(Typo.small).foregroundColor(Theme.text2)
                     .tip("Each service has its own rules for what you may do with its pictures")
+                }
                 }
 
                 Divider().overlay(Color.white.opacity(0.08))
