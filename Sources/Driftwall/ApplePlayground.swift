@@ -29,7 +29,8 @@ struct AppleCard: View {
                     note("This build of Driftwall was made without Apple's Image Playground.")
                     #endif
                 }
-                Text("Free, with no key. Apple makes the picture through Apple Intelligence, so it needs a supported Mac, and Apple limits how many you can make. It opens Apple's own window, so it cannot run on a schedule. The picture lands in the review tray below, enlarged to 4K.")
+Divider().overlay(Color.white.opacity(0.08))
+                Text("Free, no key. Needs a Mac with Apple Intelligence, and Apple limits how many you can make. It opens Apple's own window, so it cannot run on a schedule. Pictures land in the review tray below, enlarged to 4K.")
                     .font(Typo.small).foregroundColor(Theme.text3)
                     .fixedSize(horizontal: false, vertical: true)
                 if let message = ai.message {

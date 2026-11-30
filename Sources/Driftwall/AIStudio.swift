@@ -639,6 +639,7 @@ struct AICard: View {
                         .labelsHidden().toggleStyle(.switch).tint(Theme.orange)
                 }
                 if engine.settings.aiDaily {
+                    Divider().overlay(Color.white.opacity(0.08))
                     SettingRow(title: "How many a day") {
                         ValueStepper(
                             text: "\(engine.settings.aiPerDay)",
@@ -649,6 +650,7 @@ struct AICard: View {
                     }
                 }
                 if ai.current.isPaid {
+                    Divider().overlay(Color.white.opacity(0.08))
                     SettingRow(title: "Monthly limit on \(ai.current.title)",
                                detail: "\(engine.settings.aiMonthCount) of \(engine.settings.aiMonthlyCap) used this month. Stops there so a daily run can never surprise you.") {
                         ValueStepper(
@@ -659,6 +661,7 @@ struct AICard: View {
                         )
                     }
                 }
+Divider().overlay(Color.white.opacity(0.08))
                 SettingRow(title: "Add them automatically",
                            detail: ai.unlocked
                            ? "New ones go straight into your library. Remove any you do not like."

@@ -45,7 +45,7 @@ struct DevicesPage: View {
     private var displaysCard: some View {
         VStack(alignment: .leading, spacing: 12) {
             SectionTitle(text: "Displays")
-            VStack(alignment: .leading, spacing: 16) {
+            VStack(alignment: .leading, spacing: 14) {
                 ForEach(displays) { display in
                     SettingRow(title: display.name, detail: display.size) {
                         Toggle("", isOn: Binding(
@@ -60,6 +60,7 @@ struct DevicesPage: View {
                         ))
                         .labelsHidden().toggleStyle(.switch).tint(Theme.orange)
                     }
+                    Divider().overlay(Color.white.opacity(0.08))
                 }
                 SettingRow(title: "Different wallpaper on each display",
                            detail: displays.count > 1 ? "Each screen gets its own." : "Needs two or more displays.") {
@@ -89,6 +90,7 @@ struct DevicesPage: View {
                     .labelsHidden().toggleStyle(.switch).tint(Theme.orange)
                 }
                 if engine.settings.localSharing {
+                    Divider().overlay(Color.white.opacity(0.08))
                     if let code = local.pairingCode {
                         Label("Waiting for the other Mac. Check that it shows \(code).", systemImage: "lock.shield")
                             .font(Typo.bodyStrong)
