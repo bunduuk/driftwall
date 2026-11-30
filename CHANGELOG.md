@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.1.3
+
+- Styles: when a style has nothing new left, Driftwall replaces it with an idea based on what you like and offers Undo. It never suggests the old idea again, and never swaps when a network problem is the cause
+- Swap for another idea now also offers Undo
+
 ## 0.1.2
 
 - Menu bar panel: now has the same teal and orange glow as the main window, and stays dark and readable when your Mac is in Light mode

@@ -464,7 +464,7 @@ struct StylePreview: View {
                     }
             case .empty:
                 VStack(spacing: 10) {
-                    Text("Nothing new found for these words. You may have used up what is there.")
+                    Text("Nothing new for these words. Swapping it for something you are more likely to like...")
                         .font(Typo.small).foregroundColor(Theme.text2)
                     HStack(spacing: 8) {
                         Button("Swap for another idea") {
@@ -505,6 +505,10 @@ struct StylePreview: View {
                     }
                 }
             }
+        }
+        // You dismissed or added the last picture shown: that style has nothing left, so replace it.
+        .onChange(of: shown.isEmpty) { empty in
+            if empty && state == .ready { swapAway() }
         }
         // Loads again when you press Refresh or switch a source on or off.
         .task(id: "\(refresh)|\(engine.activeSources.map { $0.rawValue }.joined(separator: ","))") { await load() }
@@ -555,7 +559,19 @@ struct StylePreview: View {
         }
         waiting = false
         items = refresh > 0 ? collected.shuffled() : collected
-        if shown.isEmpty { state = failures > 0 ? .failed : .empty } else { state = .ready }
+        if shown.isEmpty {
+            state = failures > 0 ? .failed : .empty
+            if failures == 0 { swapAway() }
+        } else {
+            state = .ready
+        }
+    }
+
+    /// Nothing new is left for this style: replace it with an idea based on what you like. Undo is offered.
+    /// Never done when no source is switched on, because then every style would look empty.
+    private func swapAway() {
+        guard !engine.activeSources.isEmpty, engine.allStyles.contains(where: { $0.id == style.id }) else { return }
+        withAnimation { engine.swapStyle(style, because: "Nothing new left in \(style.displayName)") }
     }
 }
 

@@ -172,19 +172,21 @@ final class Engine: ObservableObject {
         }
     }
 
-    func addCustomStyle(name: String, query: String) {
+    @discardableResult
+    func addCustomStyle(name: String, query: String) -> Style? {
         let cleanName = name.trimmingCharacters(in: .whitespacesAndNewlines)
         let cleanQuery = query.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !cleanName.isEmpty, !cleanQuery.isEmpty else { return }
+        guard !cleanName.isEmpty, !cleanQuery.isEmpty else { return nil }
         guard !hasStyle(query: cleanQuery) else {
             Navigation.shared.showToast("You already have a style with those words")
-            return
+            return nil
         }
         let style = Style(id: "custom-" + UUID().uuidString, name: cleanName.titleCased, query: cleanQuery, categories: "100", weight: 2)
         settings.customStyles.append(style)
         settings.enabledStyles.append(style.id)
         learnWords(from: cleanQuery, 0.8)
         Task { await refillIfNeeded() }
+        return style
     }
 
     /// Removes any style. Built-in ones are remembered as removed so they can be restored.
@@ -206,15 +208,28 @@ final class Engine: ObservableObject {
             .max { ideaScore($0) < ideaScore($1) }
     }
 
-    /// Takes a style out of the rotation and puts a fresh idea in its place.
-    func swapStyle(_ style: Style) {
+    /// Takes a style out of the rotation and puts a fresh idea in its place, chosen by what you like.
+    /// The old idea is never suggested again. `reason` says why, and the toast offers Undo.
+    func swapStyle(_ style: Style, because reason: String? = nil) {
+        // Do not offer the same words straight back.
+        let key = wordKey(style.query)
+        for idea in dynamicIdeas() + Style.examples where wordKey(idea.query) == key {
+            if !settings.dismissedIdeas.contains(idea.id) { settings.dismissedIdeas.append(idea.id) }
+        }
         guard let idea = suggestedReplacement(for: style) else {
             deleteStyle(style)
+            Navigation.shared.showToast(reason.map { "\($0). Removed it." } ?? "Removed \(style.displayName)")
             return
         }
         deleteStyle(style)
-        addCustomStyle(name: idea.name, query: idea.query)
-        Navigation.shared.showToast("Swapped for \(idea.displayName)")
+        let added = addCustomStyle(name: idea.name, query: idea.query)
+        let text = reason.map { "\($0). Added \(idea.displayName) instead." } ?? "Swapped for \(idea.displayName)"
+        Navigation.shared.showToast(text, undo: "Undo") {
+            Task { @MainActor in
+                if let added { Engine.shared.deleteStyle(added) }
+                Engine.shared.restoreStyle(style)
+            }
+        }
     }
 
     func restoreRemovedStyles() {
