@@ -23,16 +23,11 @@ enum AIEngine: String, CaseIterable, Identifiable {
 
     var detail: String {
         switch self {
-        case .pollinations:
-            return "Pollinations. Free, no account. Pictures come out small and are enlarged to 4K, so they look soft. The service allows about one picture a minute, and may add a small logo."
-        case .cloudflare:
-            return "FLUX.1 schnell on Cloudflare Workers AI. Free every day (a daily allowance of about 100 pictures), no card needed, but you set up a free Cloudflare account and an access token. Reliable, with no one-a-minute limit."
-        case .siliconflow:
-            return "FLUX.1 schnell on SiliconFlow, a Chinese AI platform. Roughly a tenth of a penny a picture, with free credit when you sign up. Makes true 16:9 pictures. Create the key on the international site."
-        case .fal:
-            return "FLUX model on fal.ai. Needs your own key and is pay as you go, listed at $0.003 per megapixel, so a picture costs a fraction of a penny. Much sharper than the free option."
-        case .openai:
-            return "OpenAI image model. Needs your own key and costs per picture (see OpenAI's pricing page). OpenAI may ask you to verify your organisation first. Good quality."
+        case .pollinations: return "Free, no account. Small pictures enlarged to 4K, so a little soft. About one a minute."
+        case .cloudflare: return "FLUX.1 schnell. Free, about 100 a day, no card. Needs a free Cloudflare account and token."
+        case .siliconflow: return "FLUX.1 schnell. About a tenth of a penny each, with free credit on sign-up. True 16:9."
+        case .fal: return "FLUX on fal.ai. Pay as you go, a fraction of a penny each. Much sharper than the free one."
+        case .openai: return "OpenAI image model. Pay per picture, so billing must be on. Good quality."
         }
     }
 
@@ -65,14 +60,27 @@ enum AIEngine: String, CaseIterable, Identifiable {
     /// Seconds to leave between pictures when making several, so a service is never hammered.
     var gap: UInt64 { self == .pollinations ? 50 : 5 }
 
-    /// What to do to get going, shown under the key box.
-    var setup: String {
+    /// What to do to get going, one short step each.
+    var steps: [String] {
         switch self {
-        case .cloudflare: return "1. Press Get a key. It opens Workers AI in your Cloudflare account (sign up first if you need to).\n2. Click REST API, top right.\n3. Under Get Account ID, press the copy button and paste it into the Account ID box.\n4. Press Create a Workers AI API Token, then Create API Token, then Copy API Token. Cloudflare shows it only once, so paste it into the key box straight away."
-        case .siliconflow: return "Make an account on siliconflow.com and create an API key."
-        case .fal: return "Make an account on fal.ai, add a little credit and create a key."
-        case .openai: return "Create a key in your OpenAI account and make sure billing is on."
-        case .pollinations: return ""
+        case .cloudflare:
+            return ["Press Get a key. It opens Workers AI in your Cloudflare account (sign up first if you need to).",
+                    "Click REST API, top right.",
+                    "Under Get Account ID, press copy and paste it into the Account ID box.",
+                    "Press Create a Workers AI API Token, then Create API Token, then Copy API Token. Cloudflare shows it once, so paste it into the key box straight away."]
+        case .siliconflow:
+            return ["Make an account on the international site, siliconflow.com.",
+                    "Press Get a key and create an API key.",
+                    "Paste it into the key box."]
+        case .fal:
+            return ["Make an account on fal.ai and add a little credit.",
+                    "Press Get a key and create a key.",
+                    "Paste it into the key box."]
+        case .openai:
+            return ["Press Get a key and create a key in your OpenAI account.",
+                    "Make sure billing is on. OpenAI may ask you to verify your organisation first.",
+                    "Paste it into the key box."]
+        case .pollinations: return []
         }
     }
 }
@@ -542,6 +550,7 @@ struct AICard: View {
     @EnvironmentObject var engine: Engine
     @ObservedObject private var ai = AIStudio.shared
     @State private var prompt = ""
+    @State private var showSteps = false
 
     private var keyBinding: Binding<String> {
         switch ai.current {
@@ -567,9 +576,6 @@ struct AICard: View {
                     .fixedSize(horizontal: false, vertical: true)
 
                 if ai.current.needsKey {
-                    Text(ai.current.setup)
-                        .font(Typo.small).foregroundColor(Theme.text2)
-                        .fixedSize(horizontal: false, vertical: true)
                     if ai.current.needsAccount {
                         GlassTextField(placeholder: "Cloudflare Account ID", text: $engine.settings.cloudflareAccount)
                     }
@@ -580,18 +586,18 @@ struct AICard: View {
                         }
                         .buttonStyle(GhostButtonStyle())
                     }
-                    Text("Your key is kept in the macOS Keychain, not in a file.")
-                        .font(Typo.small).foregroundColor(Theme.text3)
+                    if keyBinding.wrappedValue.isEmpty || showSteps {
+                        SetupSteps(steps: ai.current.steps)
+                    }
+                    if !keyBinding.wrappedValue.isEmpty {
+                        Button(showSteps ? "Hide the steps" : "Show the steps") { showSteps.toggle() }
+                            .buttonStyle(.plain)
+                            .font(Typo.small).foregroundColor(Theme.text3)
+                    }
                 }
                 if ai.current == .openai {
                     GlassTextField(placeholder: "Model name (gpt-image-1 unless OpenAI says otherwise)", text: $engine.settings.openaiModel)
                 }
-                Button("Read \(ai.current.title)'s terms") {
-                    if let url = URL(string: ai.current.termsPage) { NSWorkspace.shared.open(url) }
-                }
-                .buttonStyle(.plain)
-                .font(Typo.small).foregroundColor(Theme.text2)
-                .tip("Each service has its own rules for what you may do with its pictures")
 
                 GlassTextField(placeholder: "Describe it, or leave empty to make one from your likes", text: $prompt)
                 HStack(spacing: 12) {
@@ -607,9 +613,18 @@ struct AICard: View {
                         .font(Typo.small).foregroundColor(Theme.text2)
                         .fixedSize(horizontal: false, vertical: true)
                 }
-                Text("Only your words (or the ones Driftwall picks) are sent to the service. No photos, names or library details.")
-                    .font(Typo.small).foregroundColor(Theme.text3)
-                    .fixedSize(horizontal: false, vertical: true)
+                HStack(spacing: 6) {
+                    Text(ai.current.needsKey
+                         ? "Only your words are sent. Your key stays in the Keychain."
+                         : "Only your words are sent. No photos or library details.")
+                        .font(Typo.small).foregroundColor(Theme.text3)
+                    Button("Terms") {
+                        if let url = URL(string: ai.current.termsPage) { NSWorkspace.shared.open(url) }
+                    }
+                    .buttonStyle(.plain)
+                    .font(Typo.small).foregroundColor(Theme.text2)
+                    .tip("Each service has its own rules for what you may do with its pictures")
+                }
 
                 Divider().overlay(Color.white.opacity(0.08))
 
@@ -712,5 +727,31 @@ struct AIRow: View {
         }
         .card(padding: 12)
         .task { image = await Thumbnails.load(ai.fileURL(item), maxPixel: 480) }
+    }
+}
+
+
+/// A short numbered list, one step per row.
+struct SetupSteps: View {
+    let steps: [String]
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            ForEach(Array(steps.enumerated()), id: \.offset) { index, text in
+                HStack(alignment: .firstTextBaseline, spacing: 10) {
+                    Text("\(index + 1)")
+                        .font(.system(size: 11, weight: .semibold))
+                        .foregroundColor(Theme.text)
+                        .frame(width: 20, height: 20)
+                        .background(Color.white.opacity(0.10), in: Circle())
+                    Text(text)
+                        .font(Typo.small).foregroundColor(Theme.text2)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+            }
+        }
+        .padding(12)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background(Color.white.opacity(0.04), in: RoundedRectangle(cornerRadius: 12, style: .continuous))
     }
 }

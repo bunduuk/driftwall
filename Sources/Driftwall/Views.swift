@@ -274,12 +274,65 @@ struct StylesPage: View {
     @State private var words = ""
     @State private var openID: String?
     @State private var ideaOrder: [String] = []
+    @State private var search = ""
+    @State private var filter = StyleFilter.all
+    @State private var showPaused = false
 
-    private static let hashtags = [
+    enum StyleFilter: String, CaseIterable, Identifiable {
+        case all = "All", on = "On", off = "Off", mine = "Mine"
+        var id: String { rawValue }
+    }
+
+    private static let lookTags = [
         "minimal", "dark", "gradient", "pastel", "neon", "geometric", "fluid", "abstract",
-        "nature", "mountains", "ocean", "forest", "space", "flowers", "city", "sunset",
-        "clouds", "waves", "retro", "vaporwave", "paper", "pattern", "lowpoly", "3d",
+        "retro", "vaporwave", "paper", "pattern", "lowpoly", "3d",
     ]
+    private static let subjectTags = [
+        "nature", "mountains", "ocean", "forest", "space", "flowers", "city", "sunset", "clouds", "waves",
+    ]
+
+    // MARK: Which styles are shown
+
+    private func isOn(_ style: Style) -> Bool { engine.settings.enabledStyles.contains(style.id) }
+    private func weightOf(_ style: Style) -> Int { engine.settings.weights[style.id] ?? style.weight }
+
+    /// Every style that is switched on, with its share of the picks (they add up to 1).
+    private var mixParts: [(style: Style, share: Double)] {
+        let on = engine.allStyles.filter { isOn($0) }
+        let total = Double(on.reduce(0) { $0 + weightOf($1) })
+        guard total > 0 else { return [] }
+        return on.map { ($0, Double(weightOf($0)) / total) }
+    }
+
+    private var searched: [Style] {
+        let text = search.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !text.isEmpty else { return engine.allStyles }
+        return engine.allStyles.filter {
+            $0.displayName.localizedCaseInsensitiveContains(text) || $0.query.localizedCaseInsensitiveContains(text)
+        }
+    }
+
+    private var filtered: [Style] {
+        switch filter {
+        case .all: return searched
+        case .on: return searched.filter { isOn($0) }
+        case .off: return searched.filter { !isOn($0) }
+        case .mine: return searched.filter { $0.isCustom }
+        }
+    }
+
+    /// With no search and no filter, styles that are on come first and the paused ones fold away.
+    private var grouped: Bool { filter == .all && search.trimmingCharacters(in: .whitespaces).isEmpty }
+
+    @ViewBuilder
+    private func row(_ style: Style, share: Double?) -> some View {
+        StyleRow(style: style, isOpen: openID == style.id, share: share) {
+            withAnimation(.spring(response: 0.4, dampingFraction: 0.86)) {
+                openID = openID == style.id ? nil : style.id
+            }
+        }
+        .transition(.opacity.combined(with: .scale(scale: 0.97)))
+    }
 
     private var queryWords: [String] { words.split(separator: " ").map(String.init) }
     private var canAdd: Bool { !words.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty }
@@ -323,25 +376,78 @@ struct StylesPage: View {
                         .buttonStyle(PrimaryButtonStyle())
                         .disabled(!canAdd)
                 }
+                Text("LOOK").font(Typo.label).foregroundColor(Theme.text3).tracking(1)
                 FlowLayout(spacing: 8) {
-                    ForEach(Self.hashtags, id: \.self) { tag in
+                    ForEach(Self.lookTags, id: \.self) { tag in
+                        HashtagChip(tag: tag, selected: queryWords.contains(tag)) { toggleTag(tag) }
+                    }
+                }
+                Text("SUBJECT").font(Typo.label).foregroundColor(Theme.text3).tracking(1)
+                FlowLayout(spacing: 8) {
+                    ForEach(Self.subjectTags, id: \.self) { tag in
                         HashtagChip(tag: tag, selected: queryWords.contains(tag)) { toggleTag(tag) }
                     }
                 }
             }
             .card()
 
-            // Your styles: one light row each. Previews only load for the one you open.
-            VStack(alignment: .leading, spacing: 10) {
+            // Your styles: the mix at a glance, a filter, then one light row each.
+            // Previews only load for the one you open.
+            VStack(alignment: .leading, spacing: 12) {
                 SectionTitle(text: "Your styles (\(engine.allStyles.count))")
-                VStack(spacing: 10) {
-                    ForEach(engine.allStyles) { style in
-                        StyleRow(style: style, isOpen: openID == style.id) {
-                            withAnimation(.spring(response: 0.4, dampingFraction: 0.86)) {
-                                openID = openID == style.id ? nil : style.id
+
+                if mixParts.count > 1 {
+                    MixBar(parts: mixParts)
+                        .card(padding: 14)
+                }
+
+                if engine.allStyles.count > 4 {
+                    HStack(spacing: 8) {
+                        ForEach(StyleFilter.allCases) { option in
+                            FilterChip(title: option.rawValue, selected: filter == option) {
+                                withAnimation(.easeOut(duration: 0.2)) { filter = option }
                             }
                         }
-                        .transition(.opacity.combined(with: .scale(scale: 0.97)))
+                        Spacer(minLength: 12)
+                        GlassTextField(placeholder: "Search styles", text: $search)
+                            .frame(maxWidth: 220)
+                    }
+                }
+
+                VStack(spacing: 10) {
+                    if grouped {
+                        let on = engine.allStyles.filter { isOn($0) }
+                        let paused = engine.allStyles.filter { !isOn($0) }
+                        let shares = Dictionary(mixParts.map { ($0.style.id, $0.share) }, uniquingKeysWith: { first, _ in first })
+                        ForEach(on) { style in row(style, share: shares[style.id]) }
+                        if !paused.isEmpty {
+                            Button {
+                                withAnimation(.spring(response: 0.4, dampingFraction: 0.86)) { showPaused.toggle() }
+                            } label: {
+                                HStack(spacing: 8) {
+                                    Image(systemName: showPaused ? "chevron.down" : "chevron.right")
+                                        .font(.system(size: 11, weight: .semibold))
+                                    Text("Paused (\(paused.count))").font(Typo.bodyStrong)
+                                    Text("Switched off, so they are not used")
+                                        .font(Typo.small).foregroundColor(Theme.text3)
+                                    Spacer()
+                                }
+                                .foregroundColor(Theme.text2)
+                                .padding(.vertical, 6)
+                                .contentShape(Rectangle())
+                            }
+                            .buttonStyle(.plain)
+                            if showPaused {
+                                ForEach(paused) { style in row(style, share: nil) }
+                            }
+                        }
+                    } else {
+                        let shares = Dictionary(mixParts.map { ($0.style.id, $0.share) }, uniquingKeysWith: { first, _ in first })
+                        ForEach(filtered) { style in row(style, share: shares[style.id]) }
+                        if filtered.isEmpty {
+                            Text("No styles match.").font(Typo.small).foregroundColor(Theme.text2)
+                                .frame(maxWidth: .infinity, minHeight: 60)
+                        }
                     }
                 }
                 .animation(.spring(response: 0.45, dampingFraction: 0.85), value: engine.allStyles.map { $0.id })
@@ -575,11 +681,50 @@ struct StylePreview: View {
     }
 }
 
+/// A single bar showing how your picks are shared between the styles that are switched on.
+struct MixBar: View {
+    let parts: [(style: Style, share: Double)]
+
+    private static let palette: [Color] = [
+        Theme.teal, Theme.orange, Theme.coral, Theme.cream,
+        Color(red: 0.55, green: 0.5, blue: 0.85), Color(red: 0.45, green: 0.75, blue: 0.5),
+    ]
+    private func color(_ index: Int) -> Color { Self.palette[index % Self.palette.count] }
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            Text("YOUR MIX").font(Typo.label).foregroundColor(Theme.text2).tracking(1)
+            GeometryReader { geo in
+                let gaps = CGFloat(max(0, parts.count - 1)) * 2
+                HStack(spacing: 2) {
+                    ForEach(Array(parts.enumerated()), id: \.offset) { index, part in
+                        Rectangle()
+                            .fill(color(index).opacity(0.85))
+                            .frame(width: max(3, (geo.size.width - gaps) * CGFloat(part.share)))
+                    }
+                }
+            }
+            .frame(height: 10)
+            .clipShape(Capsule())
+            FlowLayout(spacing: 12) {
+                ForEach(Array(parts.enumerated()), id: \.offset) { index, part in
+                    HStack(spacing: 5) {
+                        Circle().fill(color(index)).frame(width: 8, height: 8)
+                        Text("\(part.style.displayName) \(Int((part.share * 100).rounded()))%")
+                            .font(Typo.small).foregroundColor(Theme.text2)
+                    }
+                }
+            }
+        }
+    }
+}
+
 /// One style, one light row. Open it for the share, the previews and Remove.
 struct StyleRow: View {
     @EnvironmentObject var engine: Engine
     let style: Style
     let isOpen: Bool
+    var share: Double? = nil
     let onTap: () -> Void
 
     private var enabled: Binding<Bool> {
@@ -597,6 +742,18 @@ struct StyleRow: View {
 
     private var weight: Int { engine.settings.weights[style.id] ?? style.weight }
     private var mine: [LibraryEntry] { engine.entries.filter { $0.styleID == style.id && !$0.disliked } }
+
+    /// "5 in your library · 2 unseen · the words", so you can tell when a style is running low.
+    private var subtitle: String {
+        var parts: [String] = []
+        if !mine.isEmpty {
+            parts.append("\(mine.count) in your library")
+            let unseen = mine.filter { $0.timesShown == 0 }.count
+            if unseen > 0 { parts.append("\(unseen) unseen") }
+        }
+        parts.append(style.query)
+        return parts.joined(separator: " · ")
+    }
 
     private func remove() {
         let removed = style
@@ -619,10 +776,19 @@ struct StyleRow: View {
                         }
                         VStack(alignment: .leading, spacing: 2) {
                             Text(style.displayName).font(Typo.cardTitle)
-                            Text(owned.isEmpty ? style.query : "\(owned.count) in your library · \(style.query)")
+                            Text(subtitle)
                                 .font(Typo.small).foregroundColor(Theme.text2)
+                                .lineLimit(1)
                         }
                         Spacer(minLength: 0)
+                        if let share {
+                            Text("\(Int((share * 100).rounded()))%")
+                                .font(.system(size: 12, weight: .semibold))
+                                .foregroundColor(Theme.text2)
+                                .padding(.horizontal, 9).padding(.vertical, 3)
+                                .background(Color.white.opacity(0.08), in: Capsule())
+                                .tip("Share of your picks")
+                        }
                         Image(systemName: isOpen ? "chevron.up" : "chevron.down")
                             .font(.system(size: 13, weight: .semibold))
                             .foregroundColor(Theme.text3)

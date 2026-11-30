@@ -94,7 +94,6 @@ struct CreatePage: View {
                 }
 
                 HStack(alignment: .center, spacing: 10) {
-                    Text("Open").font(Typo.small).foregroundColor(Theme.text2)
                     openButton("Claude", "https://claude.ai/new")
                     openButton("ChatGPT", "https://chatgpt.com")
                     openButton("Firefly", "https://firefly.adobe.com")

@@ -567,7 +567,6 @@ final class Engine: ObservableObject {
             do {
                 try await add(item, style: style)
                 learnWords(from: style.query, 0.5)
-                status = "Added from previews"
                 Navigation.shared.showToast("Added to your library")
             } catch {
                 status = "Could not add it: \(error.localizedDescription)"

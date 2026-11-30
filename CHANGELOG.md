@@ -2,6 +2,14 @@
 
 ## 0.1.3
 
+- Styles page redesigned: a bar showing how your picks are split between styles, filter chips (All, On, Off, Mine) and search, styles you have switched off tucked into a Paused group, and the share each style gets shown on its row
+- Styles: when a style has nothing new left, Driftwall swaps it for one you are more likely to like, with Undo
+- Styles: the add box groups its ideas into Look and Subject
+- AI wallpapers: the setup panel is tidier, with a short description and numbered steps that fold away once your key is in
+- Removed the "Added from previews" status line and the extra "Open" label
+
+## 0.1.3
+
 - Styles: when a style has nothing new left, Driftwall replaces it with an idea based on what you like and offers Undo. It never suggests the old idea again, and never swaps when a network problem is the cause
 - Swap for another idea now also offers Undo
 
