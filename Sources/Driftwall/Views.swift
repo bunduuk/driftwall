@@ -981,7 +981,11 @@ struct StyleDetailPanel: View {
     }
     private var savesBinding: Binding<Int> {
         Binding(get: { tweak.minSaves ?? engine.settings.minFavorites },
-                set: { value in engine.setTweak(style.id) { $0.minSaves = max(0, min(2000, value)) } })
+                set: { value in
+                    let clamped = max(0, min(2000, value))
+                    // Back at the overall Quality setting means no filter of its own.
+                    engine.setTweak(style.id) { $0.minSaves = clamped == engine.settings.minFavorites ? nil : clamped }
+                })
     }
 
     /// The pictures this style would bring next, minus anything you already added or turned down.
