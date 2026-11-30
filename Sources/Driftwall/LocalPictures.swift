@@ -115,6 +115,7 @@ final class LocalModels: ObservableObject {
 
     func remove() {
         job?.cancel()
+        Task { await LocalPainter.shared.forget() }
         try? FileManager.default.removeItem(at: LocalModel.folder)
         try? FileManager.default.removeItem(at: LocalModel.partFolder)
         state = .missing
@@ -344,6 +345,33 @@ actor LocalPainter {
 
     private var tokenizer: ClipTokenizer?
 
+    /// The three models stay loaded for a short while after a picture, so making several in a row does not
+    /// read 2.5 GB from disk each time. After that they are let go, so the memory comes back.
+    private var models: [String: MLModel] = [:]
+    private var unload: Task<Void, Never>?
+    private static let keepLoaded: UInt64 = 90
+
+    private func keepForAWhile() {
+        unload?.cancel()
+        unload = Task {
+            try? await Task.sleep(nanoseconds: Self.keepLoaded * 1_000_000_000)
+            guard !Task.isCancelled else { return }
+            self.releaseModels()
+        }
+    }
+
+    private func releaseModels() {
+        models = [:]
+        unload = nil
+    }
+
+    /// Lets go of everything at once, for example when the download is removed.
+    func forget() {
+        unload?.cancel()
+        releaseModels()
+        tokenizer = nil
+    }
+
     private static let side = 512
     private static let latent = 64
 
@@ -368,6 +396,8 @@ actor LocalPainter {
         }
         guard let tokenizer else { throw LocalError.tokenizer }
         let ids = tokenizer.encode(prompt)
+        unload?.cancel()
+        defer { keepForAWhile() }
 
         do {
             let hidden = try textStates(ids, folder: folder)
@@ -388,10 +418,13 @@ actor LocalPainter {
     // MARK: Pieces
 
     private func load(_ name: String, in folder: URL) throws -> MLModel {
+        if let hit = models[name] { return hit }
         let configuration = MLModelConfiguration()
         configuration.computeUnits = .cpuAndGPU
-        return try MLModel(contentsOf: folder.appendingPathComponent(name + ".mlmodelc", isDirectory: true),
-                           configuration: configuration)
+        let model = try MLModel(contentsOf: folder.appendingPathComponent(name + ".mlmodelc", isDirectory: true),
+                                configuration: configuration)
+        models[name] = model
+        return model
     }
 
     /// Reads any number type from an array by its position in memory.

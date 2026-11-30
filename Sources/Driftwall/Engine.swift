@@ -462,10 +462,12 @@ final class Engine: ObservableObject {
     /// Remembers which search words you like. Ideas are ranked by these, and new ideas are built from them.
     func learnWords(from query: String, _ delta: Double) {
         guard settings.learnFromLikes else { return }
+        // Changed on a copy and stored once, so the app saves and redraws once rather than once per word.
+        var bias = settings.wordBias
         for word in words(of: query) {
-            let value = (settings.wordBias[word] ?? 0) + delta
-            settings.wordBias[word] = min(4, max(-4, value))
+            bias[word] = min(4, max(-4, (bias[word] ?? 0) + delta))
         }
+        if bias != settings.wordBias { settings.wordBias = bias }
     }
 
     /// Higher means closer to what you like.
@@ -1081,11 +1083,12 @@ extension Engine {
     }
 
     private func applyTags(_ tags: [String], _ delta: Double) {
+        var bias = settings.tagBias
         for tag in tags {
-            let value = (settings.tagBias[tag] ?? 0) + delta
-            settings.tagBias[tag] = min(4, max(-2, value))
-            if settings.tagBias[tag] == 0 { settings.tagBias[tag] = nil }
+            let value = min(4, max(-2, (bias[tag] ?? 0) + delta))
+            bias[tag] = value == 0 ? nil : value
         }
+        if bias != settings.tagBias { settings.tagBias = bias }
     }
 
     /// Looks up tags for pictures hearted before this existed. A few at a time, politely.
@@ -1115,8 +1118,8 @@ extension Engine {
         while let entry = entries.first(where: { !$0.disliked && ($0.tone == nil || $0.luma == nil) && !toneFailed.contains($0.id) }) {
             let file = url(for: entry)
             let result: (String, Double)? = await Task.detached(priority: .utility) { () -> (String, Double)? in
-                guard let hex = WallColors.dominant(of: file), let luma = Tones.luma(of: file) else { return nil }
-                return (hex, luma)
+                // One small decode gives both the colour and the brightness.
+                WallColors.analyse(file)
             }.value
             if let result, let index = entries.firstIndex(where: { $0.id == entry.id }) {
                 entries[index].tone = result.0

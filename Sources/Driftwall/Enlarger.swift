@@ -387,6 +387,9 @@ actor AIEnlarger {
     }
 
     // Conversions for 16-bit floats, which Core ML models often use.
+    /// Every 16-bit value turned into a normal number once, so reading the model's answer is a lookup.
+    private static let halfTable: [Float] = (0...0xffff).map { halfToFloat(UInt16($0)) }
+
     private static func halfToFloat(_ h: UInt16) -> Float {
         let sign = UInt32(h & 0x8000) << 16
         let exponent = UInt32(h >> 10) & 0x1f
@@ -427,22 +430,24 @@ actor AIEnlarger {
         let array = try MLMultiArray(shape: m.inShape.map { NSNumber(value: $0) }, dataType: m.dtype)
         let strides = array.strides.map { $0.intValue }
         let count = array.count
+        let layout = m.inLayout
+        // One pointer for the whole tile, rather than looking it up for every value.
+        let f32 = m.dtype == .float32 ? array.dataPointer.bindMemory(to: Float.self, capacity: count) : nil
+        let f16 = m.dtype == .float16 ? array.dataPointer.bindMemory(to: UInt16.self, capacity: count) : nil
+        let f64 = (f32 == nil && f16 == nil) ? array.dataPointer.bindMemory(to: Double.self, capacity: count) : nil
+        let scale: Float = 1 / 255
         for y in 0..<m.tileH {
             let sy = min(max(y0 + y, 0), height - 1)
+            let row = sy * width
             for x in 0..<m.tileW {
                 let sx = min(max(x0 + x, 0), width - 1)
-                let base = (sy * width + sx) * 4
+                let base = (row + sx) * 4
                 for c in 0..<3 {
-                    let value = Float(source[base + c]) / 255
-                    let index = m.inLayout.offset(strides, c: c, y: y, x: x)
-                    switch m.dtype {
-                    case .float32:
-                        array.dataPointer.bindMemory(to: Float.self, capacity: count)[index] = value
-                    case .float16:
-                        array.dataPointer.bindMemory(to: UInt16.self, capacity: count)[index] = Self.floatToHalf(value)
-                    default:
-                        array.dataPointer.bindMemory(to: Double.self, capacity: count)[index] = Double(value)
-                    }
+                    let value = Float(source[base + c]) * scale
+                    let index = layout.offset(strides, c: c, y: y, x: x)
+                    if let f32 { f32[index] = value }
+                    else if let f16 { f16[index] = Self.floatToHalf(value) }
+                    else if let f64 { f64[index] = Double(value) }
                 }
             }
         }
@@ -473,50 +478,57 @@ actor AIEnlarger {
         Upscaler.context.render(image, toBitmap: &pixels, rowBytes: w * 4, bounds: extent, format: .RGBA8, colorSpace: space)
 
         let outW = w * s, outH = h * s
-        var result = [UInt8](repeating: 255, count: outW * outH * 4)
+        // Written straight into the buffer the picture is made from, so the large result is never copied.
+        var result = Data(repeating: 255, count: outW * outH * 4)
         let pad = 12
         let stepX = m.tileW - 2 * pad, stepY = m.tileH - 2 * pad
 
-        try pixels.withUnsafeBufferPointer { source in
-            var ty = 0
-            while ty < h {
-                var tx = 0
-                while tx < w {
-                    try Task.checkCancellation()
-                    let coreW = min(stepX, w - tx), coreH = min(stepY, h - ty)
-                    let input = try makeInput(m, source: source.baseAddress!, width: w, height: h, x0: tx - pad, y0: ty - pad)
-                    let output = try predict(m, input)
-                    let outShape = output.shape.map { $0.intValue }
-                    guard let outLayout = Layout(shape: outShape) else { throw EnlargeError.unsupported("Unexpected output.") }
-                    let strides = output.strides.map { $0.intValue }
-                    let count = output.count
-                    let type = output.dataType
-                    let f32 = output.dataPointer.bindMemory(to: Float.self, capacity: count)
-                    let f16 = output.dataPointer.bindMemory(to: UInt16.self, capacity: count)
-                    let f64 = output.dataPointer.bindMemory(to: Double.self, capacity: count)
+        try pixels.withUnsafeBufferPointer { sourceBuffer in
+            guard let source = sourceBuffer.baseAddress else { throw EnlargeError.unsupported("The picture is empty.") }
+            try result.withUnsafeMutableBytes { (raw: UnsafeMutableRawBufferPointer) in
+                guard let dest = raw.baseAddress?.assumingMemoryBound(to: UInt8.self) else { throw EnlargeError.unsupported("Out of memory.") }
+                var ty = 0
+                while ty < h {
+                    var tx = 0
+                    while tx < w {
+                        try Task.checkCancellation()
+                        let coreW = min(stepX, w - tx), coreH = min(stepY, h - ty)
+                        try autoreleasepool {
+                            let input = try makeInput(m, source: source, width: w, height: h, x0: tx - pad, y0: ty - pad)
+                            let output = try predict(m, input)
+                            let outShape = output.shape.map { $0.intValue }
+                            guard let outLayout = Layout(shape: outShape) else { throw EnlargeError.unsupported("Unexpected output.") }
+                            let strides = output.strides.map { $0.intValue }
+                            let count = output.count
+                            let type = output.dataType
+                            let f32 = type == .float32 ? output.dataPointer.bindMemory(to: Float.self, capacity: count) : nil
+                            let f16 = type == .float16 ? output.dataPointer.bindMemory(to: UInt16.self, capacity: count) : nil
+                            let f64 = (f32 == nil && f16 == nil) ? output.dataPointer.bindMemory(to: Double.self, capacity: count) : nil
 
-                    for oy in 0..<(coreH * s) {
-                        for ox in 0..<(coreW * s) {
-                            let dest = ((ty * s + oy) * outW + (tx * s + ox)) * 4
-                            for c in 0..<3 {
-                                let index = outLayout.offset(strides, c: c, y: pad * s + oy, x: pad * s + ox)
-                                let value: Float
-                                switch type {
-                                case .float32: value = f32[index]
-                                case .float16: value = Self.halfToFloat(f16[index])
-                                default: value = Float(f64[index])
+                            for oy in 0..<(coreH * s) {
+                                let rowStart = ((ty * s + oy) * outW + tx * s) * 4
+                                for ox in 0..<(coreW * s) {
+                                    let d = rowStart + ox * 4
+                                    for c in 0..<3 {
+                                        let index = outLayout.offset(strides, c: c, y: pad * s + oy, x: pad * s + ox)
+                                        let value: Float
+                                        if let f32 { value = f32[index] }
+                                        else if let f16 { value = Self.halfTable[Int(f16[index])] }
+                                        else { value = Float(f64![index]) }
+                                        dest[d + c] = UInt8(min(max(value, 0), 1) * 255 + 0.5)
+                                    }
                                 }
-                                result[dest + c] = UInt8(min(max(value, 0), 1) * 255 + 0.5)
                             }
                         }
+                        tx += stepX
                     }
-                    tx += stepX
+                    ty += stepY
                 }
-                ty += stepY
             }
         }
+        pixels = []
 
-        var big = CIImage(bitmapData: Data(result), bytesPerRow: outW * 4,
+        var big = CIImage(bitmapData: result, bytesPerRow: outW * 4,
                           size: CGSize(width: outW, height: outH), format: .RGBA8, colorSpace: space)
         let factor = target / Double(s)
         if abs(factor - 1) > 0.0005 {

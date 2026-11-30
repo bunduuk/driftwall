@@ -16,21 +16,59 @@ enum Thumbnails {
     static func load(_ url: URL, maxPixel: Int = 640) async -> NSImage? {
         let key = "\(url.path)#\(maxPixel)" as NSString
         if let hit = cache.object(forKey: key) { return hit }
-        let image: NSImage? = await Task.detached(priority: .utility) {
-            guard let source = CGImageSourceCreateWithURL(url as CFURL, nil) else { return nil }
-            let options: [CFString: Any] = [
-                kCGImageSourceCreateThumbnailFromImageAlways: true,
-                kCGImageSourceCreateThumbnailWithTransform: true,
-                kCGImageSourceThumbnailMaxPixelSize: maxPixel,
-            ]
-            guard let cg = CGImageSourceCreateThumbnailAtIndex(source, 0, options as CFDictionary) else { return nil }
-            return NSImage(cgImage: cg, size: .zero)
-        }.value
+        let image = await ThumbnailLoader.shared.load(url, maxPixel: maxPixel, key: key as String)
         if let image {
             let cost = (image.representations.first.map { $0.pixelsWide * $0.pixelsHigh } ?? maxPixel * maxPixel) * 4
             cache.setObject(image, forKey: key, cost: cost)
         }
         return image
+    }
+
+    /// Decodes a thumbnail now, off the main thread, so drawing it later costs nothing.
+    fileprivate static func decode(_ url: URL, maxPixel: Int) -> NSImage? {
+        guard let source = CGImageSourceCreateWithURL(url as CFURL, [kCGImageSourceShouldCache: false] as CFDictionary) else { return nil }
+        let options: [CFString: Any] = [
+            kCGImageSourceCreateThumbnailFromImageAlways: true,
+            kCGImageSourceCreateThumbnailWithTransform: true,
+            kCGImageSourceShouldCacheImmediately: true,
+            kCGImageSourceThumbnailMaxPixelSize: maxPixel,
+        ]
+        guard let cg = CGImageSourceCreateThumbnailAtIndex(source, 0, options as CFDictionary) else { return nil }
+        return NSImage(cgImage: cg, size: NSSize(width: cg.width, height: cg.height))
+    }
+}
+
+/// Makes thumbnails a few at a time, and never makes the same one twice at once.
+/// Scrolling a big library used to start a decode for every tile in one go.
+private actor ThumbnailLoader {
+    static let shared = ThumbnailLoader()
+
+    private var inflight: [String: Task<NSImage?, Never>] = [:]
+    private var running = 0
+    private var waiting: [CheckedContinuation<Void, Never>] = []
+    private let limit = max(2, min(6, ProcessInfo.processInfo.activeProcessorCount - 2))
+
+    func load(_ url: URL, maxPixel: Int, key: String) async -> NSImage? {
+        if let task = inflight[key] { return await task.value }
+        let task = Task<NSImage?, Never> {
+            await self.acquire()
+            defer { self.release() }
+            if Task.isCancelled { return nil }
+            return await Task.detached(priority: .utility) { Thumbnails.decode(url, maxPixel: maxPixel) }.value
+        }
+        inflight[key] = task
+        let image = await task.value
+        inflight[key] = nil
+        return image
+    }
+
+    private func acquire() async {
+        if running < limit { running += 1; return }
+        await withCheckedContinuation { waiting.append($0) }
+    }
+
+    private func release() {
+        if waiting.isEmpty { running -= 1 } else { waiting.removeFirst().resume() }
     }
 }
 

@@ -38,6 +38,40 @@ enum WallColors {
     }
 
     /// The main colour of a picture, as one of Wallhaven's colours. Vivid pixels count for more than dull ones.
+    /// Main colour and brightness (0 to 1) from a single small decode of the picture.
+    static func analyse(_ url: URL) -> (String, Double)? {
+        guard let source = CGImageSourceCreateWithURL(url as CFURL, [kCGImageSourceShouldCache: false] as CFDictionary) else { return nil }
+        let options: [CFString: Any] = [
+            kCGImageSourceCreateThumbnailFromImageAlways: true,
+            kCGImageSourceCreateThumbnailWithTransform: true,
+            kCGImageSourceThumbnailMaxPixelSize: 32,
+        ]
+        guard let image = CGImageSourceCreateThumbnailAtIndex(source, 0, options as CFDictionary),
+              let space = CGColorSpace(name: CGColorSpace.sRGB) else { return nil }
+        let w = image.width, h = image.height
+        guard w > 0, h > 0 else { return nil }
+        var data = [UInt8](repeating: 0, count: w * h * 4)
+        let drawn: Bool = data.withUnsafeMutableBytes { buffer in
+            guard let context = CGContext(data: buffer.baseAddress, width: w, height: h, bitsPerComponent: 8,
+                                          bytesPerRow: w * 4, space: space,
+                                          bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue) else { return false }
+            context.draw(image, in: CGRect(x: 0, y: 0, width: w, height: h))
+            return true
+        }
+        guard drawn else { return nil }
+        var weights: [String: Double] = [:]
+        var total = 0.0
+        for i in 0..<(w * h) {
+            let r = Double(data[i * 4]), g = Double(data[i * 4 + 1]), b = Double(data[i * 4 + 2])
+            let high = max(r, g, b), low = min(r, g, b)
+            let saturation = high == 0 ? 0 : (high - low) / high
+            weights[nearest(r: r, g: g, b: b), default: 0] += 0.3 + saturation
+            total += 0.2126 * r + 0.7152 * g + 0.0722 * b
+        }
+        guard let hex = weights.max(by: { $0.value < $1.value })?.key else { return nil }
+        return (hex, total / Double(w * h) / 255)
+    }
+
     static func dominant(of url: URL) -> String? {
         guard let source = CGImageSourceCreateWithURL(url as CFURL, nil) else { return nil }
         let options: [CFString: Any] = [
