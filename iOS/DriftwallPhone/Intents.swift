@@ -34,23 +34,41 @@ struct GetWallpaperIntent: AppIntent {
 
     func perform() async throws -> some IntentResult & ReturnsValue<IntentFile> {
         // If the Mac is close, catch up first. If not, the pictures already here are used.
-        let state = Storage.state()
-        if Storage.mac != nil, Date().timeIntervalSince(state.syncedAt ?? .distantPast) > 300 {
+        let before = Storage.state()
+        if Storage.mac != nil, Date().timeIntervalSince(before.syncedAt ?? .distantPast) > 300 {
             try? await MacLink.sync(overall: 20, findTimeout: 3)
         }
-        let state2 = Storage.state()
-        let list = state2.pictures.filter { Storage.data(for: $0.id) != nil }
+        let state = Storage.state()
+        let list = state.pictures.filter { Storage.data(for: $0.id) != nil }
         guard !list.isEmpty else { throw NoWallpaper() }
+        let target = Storage.target
 
-        var picked = list.first { $0.id == state2.currentID } ?? list[0]
-        if choice == .next {
-            let index = list.firstIndex { $0.id == state2.currentID } ?? -1
+        var picked = list.first { $0.id == state.currentID } ?? list[0]
+        if let wanted = state.pendingApply, let chosen = list.first(where: { $0.id == wanted }) {
+            // The app already picked one for this phone, so use it rather than moving on.
+            picked = chosen
+            Storage.update { $0.pendingApply = nil }
+        } else if choice == .next {
+            let index = list.firstIndex { $0.id == state.currentID } ?? -1
             picked = list[(index + 1) % list.count]
-            Storage.update { $0.currentID = picked.id; $0.currentBy = "phone"; $0.currentAt = Date(); $0.pendingChoice = picked.id }
-            await MacLink.choose(picked.id)
+            Storage.update {
+                $0.currentID = picked.id
+                $0.currentBy = "phone"
+                $0.currentAt = Date()
+                if target.pushesToMac { $0.pendingChoice = picked.id }
+            }
         }
-        guard let data = Storage.data(for: picked.id) else { throw NoWallpaper() }
-        return .result(value: IntentFile(data: data, filename: picked.id + ".jpg", type: .jpeg))
+        if target.pushesToMac { await MacLink.push() }
+
+        // Mac only: give back the picture the phone already has, so the phone's wallpaper stays as it is.
+        var give = picked.id
+        if target.setsPhone {
+            Storage.update { $0.phoneShownID = picked.id }
+        } else if let shown = state.phoneShownID, Storage.data(for: shown) != nil {
+            give = shown
+        }
+        guard let data = Storage.data(for: give) else { throw NoWallpaper() }
+        return .result(value: IntentFile(data: data, filename: give + ".jpg", type: .jpeg))
     }
 }
 

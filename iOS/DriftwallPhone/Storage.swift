@@ -21,6 +21,24 @@ struct StoredState: Codable {
     /// A choice or heart made while the Mac could not be reached. It is sent next time.
     var pendingChoice: String?
     var pendingLikes: [String: Bool] = [:]
+    /// A picture picked in the app that the shortcut should put on this phone next.
+    var pendingApply: String?
+    /// The picture last handed to the phone's wallpaper.
+    var phoneShownID: String?
+}
+
+/// Where a change of wallpaper should land.
+enum WallpaperTarget: String, CaseIterable {
+    case phone, mac, both
+
+    var title: String {
+        switch self { case .phone: return "Phone"; case .mac: return "Mac"; case .both: return "Both" }
+    }
+    var icon: String {
+        switch self { case .phone: return "iphone"; case .mac: return "laptopcomputer"; case .both: return "square.on.square" }
+    }
+    var setsPhone: Bool { self != .mac }
+    var pushesToMac: Bool { self != .phone }
 }
 
 /// Everything the phone keeps: its pictures (in the app's own storage, not iCloud and not in backups),
@@ -75,6 +93,11 @@ enum Storage {
     }
 
     // MARK: Settings
+
+    static var target: WallpaperTarget {
+        get { WallpaperTarget(rawValue: UserDefaults.standard.string(forKey: "target") ?? "") ?? .both }
+        set { UserDefaults.standard.set(newValue.rawValue, forKey: "target") }
+    }
 
     /// How many wallpapers to keep on the phone.
     static var keepCount: Int {

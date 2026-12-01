@@ -56,10 +56,32 @@ final class PhoneLibrary: ObservableObject {
         }
     }
 
-    func choose(_ picture: StoredPicture) {
-        Storage.update { $0.currentID = picture.id; $0.currentBy = "phone"; $0.currentAt = Date(); $0.pendingChoice = picture.id }
+    @Published var target = Storage.target
+
+    func setTarget(_ new: WallpaperTarget) {
+        target = new
+        Storage.target = new
+    }
+
+    /// Puts a picture where the switch says: on this phone (through the shortcut), on the Mac, or both.
+    func apply(_ picture: StoredPicture) {
+        let t = target
+        Storage.update { state in
+            if state.currentID != picture.id {
+                state.currentID = picture.id
+                state.currentBy = "phone"
+                state.currentAt = Date()
+                if t.pushesToMac { state.pendingChoice = picture.id }
+            }
+            if t.setsPhone { state.pendingApply = picture.id }
+        }
         reload()
-        Task { await MacLink.choose(picture.id); reload() }
+        if t.pushesToMac { Task { await MacLink.push(); reload() } }
+        if t.setsPhone { runShortcut() }
+    }
+
+    var actionTitle: String {
+        switch target { case .phone: return "Set on phone"; case .mac: return "Send to Mac"; case .both: return "Set on both" }
     }
 
     func toggleLike(_ picture: StoredPicture) {

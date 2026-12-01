@@ -6,13 +6,108 @@ struct ContentView: View {
 
     var body: some View {
         ZStack {
-            Palette.background.ignoresSafeArea()
+            Ambient()
             if library.isPaired {
                 HomeView()
             } else {
                 OnboardingView()
             }
         }
+    }
+}
+
+// MARK: - Look
+
+extension View {
+    /// Frosted glass with a thin bright edge.
+    func glass(_ radius: CGFloat = 22) -> some View {
+        self
+            .background(.ultraThinMaterial, in: RoundedRectangle(cornerRadius: radius, style: .continuous))
+            .overlay(RoundedRectangle(cornerRadius: radius, style: .continuous).strokeBorder(Color.white.opacity(0.14), lineWidth: 1))
+    }
+}
+
+/// The wallpaper on show, blown up and blurred into a slowly moving glow behind everything.
+struct Ambient: View {
+    @EnvironmentObject var library: PhoneLibrary
+    @State private var drift = false
+
+    var body: some View {
+        ZStack {
+            Palette.background
+            if let id = library.current?.id, library.isPaired {
+                PictureView(id: id, maxPixel: 200)
+                    .scaleEffect(1.7)
+                    .blur(radius: 70)
+                    .opacity(0.6)
+                    .id(id)
+                    .transition(.opacity)
+            }
+            Circle().fill(Palette.orange.opacity(0.22)).frame(width: 320, height: 320).blur(radius: 90)
+                .offset(x: drift ? 120 : -120, y: drift ? -260 : -170)
+            Circle().fill(Palette.teal.opacity(0.4)).frame(width: 380, height: 380).blur(radius: 100)
+                .offset(x: drift ? -140 : 140, y: drift ? 300 : 210)
+            LinearGradient(colors: [.black.opacity(0.30), .black.opacity(0.72)], startPoint: .top, endPoint: .bottom)
+        }
+        .ignoresSafeArea()
+        .animation(.easeInOut(duration: 0.9), value: library.current?.id)
+        .onAppear { withAnimation(.easeInOut(duration: 10).repeatForever(autoreverses: true)) { drift = true } }
+    }
+}
+
+struct GlowButton: ButtonStyle {
+    func makeBody(configuration: Configuration) -> some View {
+        configuration.label
+            .font(.headline).foregroundStyle(.black)
+            .padding(.vertical, 16).frame(maxWidth: .infinity)
+            .background(LinearGradient(colors: [Palette.orange, Color(red: 1, green: 0.36, blue: 0.32)],
+                                       startPoint: .leading, endPoint: .trailing), in: Capsule())
+            .shadow(color: Palette.orange.opacity(0.5), radius: 18, y: 8)
+            .scaleEffect(configuration.isPressed ? 0.97 : 1)
+            .animation(.spring(response: 0.25), value: configuration.isPressed)
+    }
+}
+
+struct GlassButton: ButtonStyle {
+    func makeBody(configuration: Configuration) -> some View {
+        configuration.label
+            .font(.headline).foregroundStyle(.white)
+            .padding(.vertical, 16).padding(.horizontal, 22)
+            .glass(30)
+            .scaleEffect(configuration.isPressed ? 0.95 : 1)
+            .animation(.spring(response: 0.25), value: configuration.isPressed)
+    }
+}
+
+/// Phone, Mac or both: where a change of wallpaper lands.
+struct TargetPicker: View {
+    @EnvironmentObject var library: PhoneLibrary
+    @Namespace private var slide
+
+    var body: some View {
+        HStack(spacing: 4) {
+            ForEach(WallpaperTarget.allCases, id: \.self) { option in
+                let selected = library.target == option
+                Button {
+                    UISelectionFeedbackGenerator().selectionChanged()
+                    withAnimation(.spring(response: 0.38, dampingFraction: 0.78)) { library.setTarget(option) }
+                } label: {
+                    HStack(spacing: 6) {
+                        Image(systemName: option.icon)
+                        Text(option.title).lineLimit(1)
+                    }
+                    .font(.subheadline.weight(.semibold))
+                    .frame(maxWidth: .infinity).padding(.vertical, 11)
+                    .foregroundStyle(selected ? Color.black : Color.white.opacity(0.85))
+                    .background {
+                        if selected { Capsule().fill(Palette.orange).matchedGeometryEffect(id: "pill", in: slide) }
+                    }
+                }
+                .buttonStyle(.plain)
+            }
+        }
+        .padding(4)
+        .glass(26)
     }
 }
 
@@ -87,8 +182,9 @@ struct OnboardingView: View {
         ScrollView {
             VStack(alignment: .leading, spacing: 22) {
                 Spacer(minLength: 24)
-                Image(systemName: "wind").font(.system(size: 38, weight: .semibold)).foregroundStyle(Palette.orange)
-                Text("Driftwall").font(.system(size: 40, weight: .bold, design: .rounded))
+                Image(systemName: "wind").font(.system(size: 40, weight: .semibold)).foregroundStyle(Palette.orange)
+                    .shadow(color: Palette.orange.opacity(0.6), radius: 14)
+                Text("Driftwall").font(.system(size: 46, weight: .bold, design: .rounded))
                 Text("Your Mac's wallpapers, cut to fit this iPhone, kept on the phone, and the same wallpaper on both.")
                     .font(.title3).foregroundStyle(.secondary)
 
@@ -98,7 +194,7 @@ struct OnboardingView: View {
                     Step(number: 3, text: "Press Allow on the Mac. Nothing goes through iCloud or the internet.")
                 }
                 .padding(18)
-                .background(Color.white.opacity(0.06), in: RoundedRectangle(cornerRadius: 20, style: .continuous))
+                .glass(24)
 
                 VStack(alignment: .leading, spacing: 8) {
                     Text("Name of this phone").font(.footnote).foregroundStyle(.secondary)
@@ -106,7 +202,7 @@ struct OnboardingView: View {
                         .focused($typing)
                         .textInputAutocapitalization(.words)
                         .padding(14)
-                        .background(Color.white.opacity(0.08), in: RoundedRectangle(cornerRadius: 14, style: .continuous))
+                        .glass(16)
                 }
 
                 Button {
@@ -115,10 +211,10 @@ struct OnboardingView: View {
                     scanning = true
                 } label: {
                     Label("Scan the code", systemImage: "qrcode.viewfinder")
-                        .font(.headline).frame(maxWidth: .infinity).padding(.vertical, 8)
                 }
-                .buttonStyle(.borderedProminent)
+                .buttonStyle(GlowButton())
                 .disabled(library.syncing)
+                .opacity(library.syncing ? 0.5 : 1)
 
                 if library.syncing {
                     HStack(spacing: 10) {
@@ -137,7 +233,7 @@ struct OnboardingView: View {
                         TextField("driftwall://pair?…", text: $link)
                             .textInputAutocapitalization(.never).autocorrectionDisabled()
                             .padding(12)
-                            .background(Color.white.opacity(0.08), in: RoundedRectangle(cornerRadius: 12, style: .continuous))
+                            .glass(14)
                         Button("Connect with this link") { connect(link) }
                             .disabled(link.isEmpty)
                     }
@@ -192,60 +288,84 @@ struct HomeView: View {
     @State private var showSettings = false
     @State private var opened: StoredPicture?
 
-    private let columns = Array(repeating: GridItem(.flexible(), spacing: 8), count: 3)
+    private let columns = Array(repeating: GridItem(.flexible(), spacing: 10), count: 3)
 
     var body: some View {
         NavigationStack {
             ScrollView {
-                VStack(alignment: .leading, spacing: 20) {
+                VStack(alignment: .leading, spacing: 22) {
+                    header
                     NowCard()
                     statusLine
                     if !library.shortcutAdded { ShortcutCard() }
-                    if library.pictures.isEmpty {
-                        VStack(spacing: 8) {
-                            Image(systemName: "photo.on.rectangle.angled").font(.largeTitle).foregroundStyle(.secondary)
-                            Text(library.syncing ? "Fetching wallpapers…" : "No wallpapers yet")
-                                .font(.headline)
-                            Text("Open this app near your Mac and they will arrive.").font(.footnote).foregroundStyle(.secondary)
-                        }
-                        .frame(maxWidth: .infinity).padding(.vertical, 40)
-                    } else {
-                        LazyVGrid(columns: columns, spacing: 8) {
-                            ForEach(library.pictures) { picture in
-                                Button { opened = picture } label: {
-                                    PictureView(id: picture.id, maxPixel: 360)
-                                        .aspectRatio(phoneRatio, contentMode: .fit)
-                                        .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
-                                        .overlay(alignment: .topTrailing) {
-                                            if picture.liked {
-                                                Image(systemName: "heart.fill").font(.caption).foregroundStyle(Palette.orange).padding(6)
-                                            }
-                                        }
-                                        .overlay {
-                                            if picture.id == library.state.currentID {
-                                                RoundedRectangle(cornerRadius: 12, style: .continuous).stroke(Palette.orange, lineWidth: 2)
-                                            }
-                                        }
-                                }
-                                .buttonStyle(.plain)
-                            }
-                        }
-                    }
+                    gallery
                 }
-                .padding(.horizontal, 18).padding(.bottom, 30)
+                .padding(.horizontal, 20).padding(.bottom, 40)
             }
+            .scrollIndicators(.hidden)
             .refreshable { await library.sync() }
-            .navigationTitle("Driftwall")
-            .toolbar {
-                ToolbarItem(placement: .topBarTrailing) {
-                    Button { showSettings = true } label: { Image(systemName: "gearshape") }
-                }
-            }
+            .toolbar(.hidden, for: .navigationBar)
             .sheet(isPresented: $showSettings) { SettingsView() }
             .sheet(item: $opened) { picture in DetailView(picture: picture) }
         }
         .onAppear { auto() }
         .onChange(of: phase) { _, new in if new == .active { auto() } }
+    }
+
+    private var header: some View {
+        HStack(alignment: .center) {
+            VStack(alignment: .leading, spacing: 2) {
+                Text("Driftwall").font(.system(size: 36, weight: .bold, design: .rounded))
+                Text(library.mac.map { "Linked to \($0.name)" } ?? "Not linked")
+                    .font(.footnote).foregroundStyle(.white.opacity(0.55))
+            }
+            Spacer()
+            Button { showSettings = true } label: {
+                Image(systemName: "slider.horizontal.3").font(.title3).foregroundStyle(Palette.orange)
+                    .frame(width: 46, height: 46).glass(23)
+            }
+        }
+        .padding(.top, 8)
+    }
+
+    @ViewBuilder private var gallery: some View {
+        if library.pictures.isEmpty {
+            VStack(spacing: 8) {
+                Image(systemName: "photo.on.rectangle.angled").font(.largeTitle).foregroundStyle(.secondary)
+                Text(library.syncing ? "Fetching wallpapers…" : "No wallpapers yet").font(.headline)
+                Text("Open this app near your Mac and they will arrive.").font(.footnote).foregroundStyle(.secondary)
+            }
+            .frame(maxWidth: .infinity).padding(.vertical, 40).glass(24)
+        } else {
+            HStack {
+                Text("On this phone").font(.headline)
+                Spacer()
+                Text("\(library.pictures.count)").font(.subheadline).foregroundStyle(.white.opacity(0.55))
+            }
+            LazyVGrid(columns: columns, spacing: 10) {
+                ForEach(library.pictures) { picture in
+                    let isCurrent = picture.id == library.state.currentID
+                    Button {
+                        UIImpactFeedbackGenerator(style: .light).impactOccurred()
+                        opened = picture
+                    } label: {
+                        PictureView(id: picture.id, maxPixel: 360)
+                            .aspectRatio(phoneRatio, contentMode: .fit)
+                            .clipShape(RoundedRectangle(cornerRadius: 18, style: .continuous))
+                            .overlay(RoundedRectangle(cornerRadius: 18, style: .continuous)
+                                .strokeBorder(isCurrent ? Palette.orange : Color.white.opacity(0.12), lineWidth: isCurrent ? 2.5 : 1))
+                            .shadow(color: isCurrent ? Palette.orange.opacity(0.45) : .black.opacity(0.35), radius: isCurrent ? 14 : 8, y: 5)
+                            .overlay(alignment: .topTrailing) {
+                                if picture.liked {
+                                    Image(systemName: "heart.fill").font(.caption2).foregroundStyle(Palette.orange)
+                                        .padding(6).background(.ultraThinMaterial, in: Circle()).padding(6)
+                                }
+                            }
+                    }
+                    .buttonStyle(.plain)
+                }
+            }
+        }
     }
 
     private func auto() {
@@ -260,20 +380,21 @@ struct HomeView: View {
             if library.syncing {
                 ProgressView().controlSize(.small)
                 if let p = library.progress, p.total > 0 {
-                    Text("Fetching \(p.done) of \(p.total)").font(.footnote).foregroundStyle(.secondary)
+                    Text("Fetching \(p.done) of \(p.total)")
                 } else {
-                    Text("Looking for your Mac…").font(.footnote).foregroundStyle(.secondary)
+                    Text("Looking for your Mac…")
                 }
             } else if let message = library.message {
                 Image(systemName: "exclamationmark.circle").foregroundStyle(Palette.orange)
-                Text(message).font(.footnote).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+                Text(message).fixedSize(horizontal: false, vertical: true)
             } else if let synced = library.state.syncedAt {
-                Image(systemName: "checkmark.circle").foregroundStyle(.secondary)
-                Text("Synced \(synced.formatted(.relative(presentation: .named))) with \(library.mac?.name ?? "your Mac")")
-                    .font(.footnote).foregroundStyle(.secondary)
+                Image(systemName: "checkmark.circle").foregroundStyle(Palette.orange)
+                Text("Synced \(synced.formatted(.relative(presentation: .named)))")
             }
-            Spacer()
+            Spacer(minLength: 0)
         }
+        .font(.footnote).foregroundStyle(.white.opacity(0.6))
+        .padding(.horizontal, 4)
     }
 }
 
@@ -286,34 +407,46 @@ struct NowCard: View {
     }
 
     var body: some View {
-        VStack(spacing: 14) {
+        VStack(spacing: 18) {
             if let current = library.current {
                 PictureView(id: current.id, maxPixel: 900)
                     .aspectRatio(phoneRatio, contentMode: .fit)
-                    .frame(maxHeight: 360)
-                    .clipShape(RoundedRectangle(cornerRadius: 28, style: .continuous))
-                    .shadow(color: .black.opacity(0.4), radius: 18, y: 10)
-                Text(caption).font(.footnote).foregroundStyle(.secondary)
+                    .frame(maxHeight: 420)
+                    .clipShape(RoundedRectangle(cornerRadius: 42, style: .continuous))
+                    .overlay(RoundedRectangle(cornerRadius: 42, style: .continuous).strokeBorder(Color.white.opacity(0.28), lineWidth: 1.5))
+                    .background {
+                        RoundedRectangle(cornerRadius: 42, style: .continuous)
+                            .fill(Palette.orange.opacity(0.5)).blur(radius: 38).scaleEffect(0.92).offset(y: 14)
+                    }
+                    .id(current.id)
+                    .transition(.opacity.combined(with: .scale(scale: 0.96)))
+                Text(caption)
+                    .font(.caption.weight(.medium)).foregroundStyle(.white.opacity(0.75))
+                    .padding(.horizontal, 14).padding(.vertical, 7).glass(20)
+                TargetPicker()
                 HStack(spacing: 12) {
                     Button {
-                        library.runShortcut()
+                        UIImpactFeedbackGenerator(style: .medium).impactOccurred()
+                        library.apply(current)
                     } label: {
-                        Label("Set wallpaper", systemImage: "iphone.gen3").frame(maxWidth: .infinity).padding(.vertical, 6)
+                        Label(library.actionTitle, systemImage: library.target.icon)
                     }
-                    .buttonStyle(.borderedProminent)
+                    .buttonStyle(GlowButton())
                     Button {
-                        if let next = library.next() { library.choose(next) }
+                        UIImpactFeedbackGenerator(style: .light).impactOccurred()
+                        if let next = library.next() { library.apply(next) }
                     } label: {
-                        Label("Next", systemImage: "forward.fill").padding(.vertical, 6).padding(.horizontal, 6)
+                        Image(systemName: "forward.fill")
                     }
-                    .buttonStyle(.bordered)
+                    .buttonStyle(GlassButton())
                 }
             } else {
-                RoundedRectangle(cornerRadius: 28, style: .continuous).fill(Color.white.opacity(0.06))
-                    .aspectRatio(phoneRatio, contentMode: .fit).frame(maxHeight: 300)
+                RoundedRectangle(cornerRadius: 42, style: .continuous).fill(Color.white.opacity(0.06))
+                    .aspectRatio(phoneRatio, contentMode: .fit).frame(maxHeight: 320)
             }
         }
         .frame(maxWidth: .infinity)
+        .animation(.easeInOut(duration: 0.5), value: library.current?.id)
     }
 }
 
@@ -323,21 +456,18 @@ struct ShortcutCard: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
-            Label("One last step", systemImage: "wand.and.stars").font(.headline)
+            Label("One last step", systemImage: "wand.and.stars").font(.headline).foregroundStyle(Palette.orange)
             Text("iPhone only lets Shortcuts change the wallpaper. Add the ready-made Driftwall shortcut, then confirm it in the screen Apple shows.")
-                .font(.subheadline).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+                .font(.subheadline).foregroundStyle(.white.opacity(0.75)).fixedSize(horizontal: false, vertical: true)
             HStack(spacing: 12) {
-                Button { library.installShortcut() } label: {
-                    Text("Add the shortcut").frame(maxWidth: .infinity).padding(.vertical, 6)
-                }
-                .buttonStyle(.borderedProminent)
+                Button { library.installShortcut() } label: { Text("Add the shortcut") }
+                    .buttonStyle(GlowButton())
                 Button("Done") { library.markShortcutAdded(true) }
-                    .buttonStyle(.bordered).padding(.vertical, 6)
+                    .buttonStyle(GlassButton())
             }
         }
         .padding(18)
-        .background(Palette.orange.opacity(0.12), in: RoundedRectangle(cornerRadius: 20, style: .continuous))
-        .overlay(RoundedRectangle(cornerRadius: 20, style: .continuous).stroke(Palette.orange.opacity(0.3)))
+        .glass(26)
     }
 }
 
@@ -353,31 +483,39 @@ struct DetailView: View {
     var body: some View {
         ZStack {
             Palette.background.ignoresSafeArea()
-            VStack(spacing: 18) {
+            PictureView(id: picture.id, maxPixel: 200)
+                .scaleEffect(1.7).blur(radius: 70).opacity(0.6).ignoresSafeArea()
+            VStack(spacing: 20) {
                 PictureView(id: picture.id, maxPixel: 1200)
                     .aspectRatio(phoneRatio, contentMode: .fit)
-                    .clipShape(RoundedRectangle(cornerRadius: 30, style: .continuous))
-                    .shadow(color: .black.opacity(0.4), radius: 18, y: 10)
-                    .padding(.top, 24)
+                    .clipShape(RoundedRectangle(cornerRadius: 40, style: .continuous))
+                    .overlay(RoundedRectangle(cornerRadius: 40, style: .continuous).strokeBorder(Color.white.opacity(0.28), lineWidth: 1.5))
+                    .shadow(color: .black.opacity(0.5), radius: 24, y: 12)
+                    .padding(.top, 28)
+                TargetPicker()
                 HStack(spacing: 12) {
                     Button {
-                        library.choose(picture)
+                        UIImpactFeedbackGenerator(style: .medium).impactOccurred()
                         dismiss()
-                        library.runShortcut()
+                        library.apply(picture)
                     } label: {
-                        Label("Use as wallpaper", systemImage: "iphone.gen3").frame(maxWidth: .infinity).padding(.vertical, 6)
+                        Label(library.actionTitle, systemImage: library.target.icon)
                     }
-                    .buttonStyle(.borderedProminent)
-                    Button { library.toggleLike(picture) } label: {
-                        Image(systemName: liked ? "heart.fill" : "heart").padding(.vertical, 6).padding(.horizontal, 6)
+                    .buttonStyle(GlowButton())
+                    Button {
+                        UIImpactFeedbackGenerator(style: .light).impactOccurred()
+                        library.toggleLike(picture)
+                    } label: {
+                        Image(systemName: liked ? "heart.fill" : "heart").foregroundStyle(liked ? Palette.orange : .white)
                     }
-                    .buttonStyle(.bordered)
+                    .buttonStyle(GlassButton())
                 }
-                Button("Close") { dismiss() }.font(.footnote).foregroundStyle(.secondary)
+                Button("Close") { dismiss() }.font(.footnote).foregroundStyle(.white.opacity(0.6))
             }
             .padding(.horizontal, 24).padding(.bottom, 16)
         }
         .presentationDetents([.large])
+        .presentationBackground(.clear)
     }
 }
 
@@ -392,6 +530,15 @@ struct SettingsView: View {
     var body: some View {
         NavigationStack {
             Form {
+                Section {
+                    Picker("Change wallpaper on", selection: Binding(get: { library.target }, set: { library.setTarget($0) })) {
+                        ForEach(WallpaperTarget.allCases, id: \.self) { Text($0.title).tag($0) }
+                    }
+                    .pickerStyle(.segmented)
+                    Text("Phone sets this phone's wallpaper. Mac changes the Mac to match. Both does both. It applies to the buttons and to the shortcut.")
+                        .font(.footnote).foregroundStyle(.secondary)
+                } header: { Text("Where changes go") }
+
                 Section("This phone") {
                     TextField("Name", text: $name)
                         .onSubmit { library.rename(name) }
@@ -438,6 +585,8 @@ struct SettingsView: View {
                     Text("Removes the wallpapers from this phone. Also press Unpair on the Mac.")
                 }
             }
+            .scrollContentBackground(.hidden)
+            .background(Palette.background.ignoresSafeArea())
             .navigationTitle("Settings")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar { ToolbarItem(placement: .confirmationAction) { Button("Done") { library.rename(name); dismiss() } } }

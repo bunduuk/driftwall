@@ -193,7 +193,10 @@ enum MacLink {
         await push()
     }
 
-    private static func push() async {
+    /// Tells the Mac about any waiting choice or hearts. Does nothing, and does not search, when there are none.
+    static func push() async {
+        let state = Storage.state()
+        guard state.pendingChoice != nil || !state.pendingLikes.isEmpty else { return }
         guard let link = try? await session(overall: 12, findTimeout: 3) else { return }
         defer { link.connection.cancel() }
         try? await flush(link)
