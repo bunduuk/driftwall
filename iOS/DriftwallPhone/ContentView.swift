@@ -5,11 +5,11 @@ struct ContentView: View {
     @EnvironmentObject var library: PhoneLibrary
 
     var body: some View {
-        ZStack {
-            Ambient()
-            if library.isPaired {
-                HomeView()
-            } else {
+        if library.isPaired {
+            MainTabs()
+        } else {
+            ZStack {
+                Ambient()
                 OnboardingView()
             }
         }
@@ -247,108 +247,30 @@ struct Step: View {
     }
 }
 
-// MARK: - Home
+// MARK: - Tabs
 
-enum Route: Identifiable {
-    case settings
-    case picture(StoredPicture)
-
-    var id: String {
-        switch self {
-        case .settings: return "settings"
-        case .picture(let picture): return "picture-" + picture.id
-        }
-    }
-}
-
-struct HomeView: View {
+struct MainTabs: View {
     @EnvironmentObject var library: PhoneLibrary
     @Environment(\.scenePhase) private var phase
     @State private var lastAuto = Date.distantPast
-    @State private var route: Route?
 
-    private let columns = Array(repeating: GridItem(.flexible(), spacing: 10), count: 3)
+    init() {
+        let look = UITabBarAppearance()
+        look.configureWithTransparentBackground()
+        look.backgroundEffect = UIBlurEffect(style: .systemUltraThinMaterialDark)
+        UITabBar.appearance().standardAppearance = look
+        UITabBar.appearance().scrollEdgeAppearance = look
+    }
 
     var body: some View {
-        NavigationStack {
-            ScrollView {
-                VStack(alignment: .leading, spacing: 22) {
-                    header
-                    NowCard()
-                    statusLine
-                    if !library.shortcutAdded { ShortcutCard() }
-                    gallery
-                }
-                .padding(.horizontal, 20).padding(.bottom, 40)
-            }
-            .scrollIndicators(.hidden)
-            .refreshable { await library.sync() }
-            .toolbar(.hidden, for: .navigationBar)
-            .fullScreenCover(item: $route) { route in
-                switch route {
-                case .settings: SettingsView()
-                case .picture(let picture): DetailView(picture: picture)
-                }
-            }
+        TabView {
+            NowScreen().tabItem { Label("Now", systemImage: "sparkles") }
+            LibraryScreen().tabItem { Label("Library", systemImage: "square.grid.2x2") }
+            SettingsView().tabItem { Label("Settings", systemImage: "slider.horizontal.3") }
         }
+        .tint(Palette.orange)
         .onAppear { auto() }
         .onChange(of: phase) { _, new in if new == .active { auto() } }
-    }
-
-    private var header: some View {
-        HStack(alignment: .center) {
-            VStack(alignment: .leading, spacing: 2) {
-                Text("Driftwall").font(.system(size: 36, weight: .bold, design: .rounded))
-                Text(library.mac.map { "Linked to \($0.name)" } ?? "Not linked")
-                    .font(.footnote).foregroundStyle(.white.opacity(0.55))
-            }
-            Spacer()
-            Button { route = .settings } label: {
-                Image(systemName: "slider.horizontal.3").font(.title3).foregroundStyle(Palette.orange)
-                    .frame(width: 46, height: 46).glass(23)
-            }
-        }
-        .padding(.top, 8)
-    }
-
-    @ViewBuilder private var gallery: some View {
-        if library.pictures.isEmpty {
-            VStack(spacing: 8) {
-                Image(systemName: "photo.on.rectangle.angled").font(.largeTitle).foregroundStyle(.secondary)
-                Text(library.syncing ? "Fetching wallpapers…" : "No wallpapers yet").font(.headline)
-                Text("Open this app near your Mac and they will arrive.").font(.footnote).foregroundStyle(.secondary)
-            }
-            .frame(maxWidth: .infinity).padding(.vertical, 40).glass(24)
-        } else {
-            HStack {
-                Text("On this phone").font(.headline)
-                Spacer()
-                Text("\(library.pictures.count)").font(.subheadline).foregroundStyle(.white.opacity(0.55))
-            }
-            LazyVGrid(columns: columns, spacing: 10) {
-                ForEach(library.pictures) { picture in
-                    let isCurrent = picture.id == library.state.currentID
-                    Button {
-                        UIImpactFeedbackGenerator(style: .light).impactOccurred()
-                        route = .picture(picture)
-                    } label: {
-                        PictureView(id: picture.id, maxPixel: 360)
-                            .aspectRatio(phoneRatio, contentMode: .fit)
-                            .clipShape(RoundedRectangle(cornerRadius: 18, style: .continuous))
-                            .overlay(RoundedRectangle(cornerRadius: 18, style: .continuous)
-                                .strokeBorder(isCurrent ? Palette.orange : Color.white.opacity(0.12), lineWidth: isCurrent ? 2.5 : 1))
-                            .shadow(color: isCurrent ? Palette.orange.opacity(0.45) : .black.opacity(0.35), radius: isCurrent ? 14 : 8, y: 5)
-                            .overlay(alignment: .topTrailing) {
-                                if picture.liked {
-                                    Image(systemName: "heart.fill").font(.caption2).foregroundStyle(Palette.orange)
-                                        .padding(6).background(.ultraThinMaterial, in: Circle()).padding(6)
-                                }
-                            }
-                    }
-                    .buttonStyle(.plain)
-                }
-            }
-        }
     }
 
     private func auto() {
@@ -357,8 +279,12 @@ struct HomeView: View {
         library.reload()
         Task { await library.sync() }
     }
+}
 
-    private var statusLine: some View {
+struct SyncStatus: View {
+    @EnvironmentObject var library: PhoneLibrary
+
+    var body: some View {
         HStack(spacing: 8) {
             if library.syncing {
                 ProgressView().controlSize(.small)
@@ -378,6 +304,128 @@ struct HomeView: View {
         }
         .font(.footnote).foregroundStyle(.white.opacity(0.6))
         .padding(.horizontal, 4)
+    }
+}
+
+// MARK: - Now
+
+struct NowScreen: View {
+    @EnvironmentObject var library: PhoneLibrary
+
+    var body: some View {
+        ZStack {
+            Ambient()
+            ScrollView {
+                VStack(alignment: .leading, spacing: 22) {
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text("Driftwall").font(.system(size: 36, weight: .bold, design: .rounded))
+                        Text(library.mac.map { "Linked to \($0.name)" } ?? "Not linked")
+                            .font(.footnote).foregroundStyle(.white.opacity(0.55))
+                    }
+                    .padding(.top, 8)
+                    NowCard()
+                    SyncStatus()
+                    if !library.shortcutAdded { ShortcutCard() }
+                }
+                .padding(.horizontal, 20).padding(.bottom, 30)
+            }
+            .scrollIndicators(.hidden)
+            .refreshable { await library.sync() }
+        }
+    }
+}
+
+// MARK: - Library
+
+struct LibraryScreen: View {
+    @EnvironmentObject var library: PhoneLibrary
+    @State private var onlyHearts = false
+
+    private let columns = Array(repeating: GridItem(.flexible(), spacing: 10), count: 3)
+
+    private var shown: [StoredPicture] {
+        onlyHearts ? library.pictures.filter { $0.liked } : library.pictures
+    }
+
+    var body: some View {
+        NavigationStack {
+            ZStack {
+                Ambient()
+                ScrollView {
+                    VStack(alignment: .leading, spacing: 16) {
+                        HStack(alignment: .firstTextBaseline) {
+                            Text("Library").font(.system(size: 36, weight: .bold, design: .rounded))
+                            Spacer()
+                            Text("\(library.pictures.count) on this phone").font(.footnote).foregroundStyle(.white.opacity(0.55))
+                        }
+                        .padding(.top, 8)
+
+                        HStack(spacing: 8) {
+                            chip("All", on: !onlyHearts) { onlyHearts = false }
+                            chip("Hearts", on: onlyHearts, icon: "heart.fill") { onlyHearts = true }
+                            Spacer()
+                        }
+
+                        if shown.isEmpty {
+                            VStack(spacing: 8) {
+                                Image(systemName: onlyHearts ? "heart" : "photo.on.rectangle.angled")
+                                    .font(.largeTitle).foregroundStyle(.secondary)
+                                Text(onlyHearts ? "No hearts yet" : (library.syncing ? "Fetching wallpapers…" : "No wallpapers yet"))
+                                    .font(.headline)
+                                Text(onlyHearts ? "Heart a wallpaper to keep it close." : "Open this app near your Mac and they will arrive.")
+                                    .font(.footnote).foregroundStyle(.secondary)
+                            }
+                            .frame(maxWidth: .infinity).padding(.vertical, 40).glass(24)
+                        } else {
+                            LazyVGrid(columns: columns, spacing: 10) {
+                                ForEach(shown) { picture in
+                                    let isCurrent = picture.id == library.state.currentID
+                                    NavigationLink(value: picture) {
+                                        PictureView(id: picture.id, maxPixel: 360)
+                                            .aspectRatio(phoneRatio, contentMode: .fit)
+                                            .clipShape(RoundedRectangle(cornerRadius: 18, style: .continuous))
+                                            .overlay(RoundedRectangle(cornerRadius: 18, style: .continuous)
+                                                .strokeBorder(isCurrent ? Palette.orange : Color.white.opacity(0.12), lineWidth: isCurrent ? 2.5 : 1))
+                                            .shadow(color: isCurrent ? Palette.orange.opacity(0.45) : .black.opacity(0.35), radius: isCurrent ? 14 : 8, y: 5)
+                                            .overlay(alignment: .topTrailing) {
+                                                if picture.liked {
+                                                    Image(systemName: "heart.fill").font(.caption2).foregroundStyle(Palette.orange)
+                                                        .padding(6).background(.ultraThinMaterial, in: Circle()).padding(6)
+                                                }
+                                            }
+                                    }
+                                    .buttonStyle(.plain)
+                                }
+                            }
+                        }
+                    }
+                    .padding(.horizontal, 20).padding(.bottom, 30)
+                }
+                .scrollIndicators(.hidden)
+                .refreshable { await library.sync() }
+            }
+            .toolbar(.hidden, for: .navigationBar)
+            .navigationDestination(for: StoredPicture.self) { picture in
+                DetailView(picture: picture)
+            }
+        }
+    }
+
+    private func chip(_ title: String, on: Bool, icon: String? = nil, action: @escaping () -> Void) -> some View {
+        Button {
+            UISelectionFeedbackGenerator().selectionChanged()
+            withAnimation(.easeInOut(duration: 0.2)) { action() }
+        } label: {
+            HStack(spacing: 6) {
+                if let icon { Image(systemName: icon) }
+                Text(title)
+            }
+            .font(.subheadline.weight(.semibold))
+            .padding(.horizontal, 16).padding(.vertical, 9)
+            .foregroundStyle(on ? Color.black : .white)
+            .background(on ? Palette.orange : Color.white.opacity(0.1), in: Capsule())
+        }
+        .buttonStyle(.plain)
     }
 }
 
@@ -467,11 +515,11 @@ struct DetailView: View {
             Ambient()
             VStack(spacing: 18) {
                 HStack {
-                    Spacer()
                     Button { dismiss() } label: {
-                        Image(systemName: "xmark").font(.headline).foregroundStyle(.white)
+                        Image(systemName: "chevron.left").font(.headline).foregroundStyle(.white)
                             .frame(width: 44, height: 44).glass(22)
                     }
+                    Spacer()
                 }
                 PictureView(id: picture.id, maxPixel: 1200)
                     .aspectRatio(phoneRatio, contentMode: .fit)
@@ -482,7 +530,6 @@ struct DetailView: View {
                 HStack(spacing: 12) {
                     Button {
                         UIImpactFeedbackGenerator(style: .medium).impactOccurred()
-                        dismiss()
                         library.apply(picture)
                     } label: {
                         Label(library.actionTitle, systemImage: library.target.icon)
@@ -499,6 +546,8 @@ struct DetailView: View {
             }
             .padding(.horizontal, 24).padding(.vertical, 12)
         }
+        .toolbar(.hidden, for: .navigationBar)
+        .toolbar(.hidden, for: .tabBar)
     }
 }
 
@@ -571,7 +620,6 @@ struct InfoRow: View {
 
 struct SettingsView: View {
     @EnvironmentObject var library: PhoneLibrary
-    @Environment(\.dismiss) private var dismiss
     @State private var name = ""
     @State private var confirmForget = false
 
@@ -587,13 +635,6 @@ struct SettingsView: View {
                     HStack {
                         Text("Settings").font(.system(size: 34, weight: .bold, design: .rounded))
                         Spacer()
-                        Button {
-                            library.rename(name)
-                            dismiss()
-                        } label: {
-                            Image(systemName: "xmark").font(.headline).foregroundStyle(.white)
-                                .frame(width: 44, height: 44).glass(22)
-                        }
                     }
                     .padding(.top, 8)
 
@@ -669,8 +710,9 @@ struct SettingsView: View {
             .scrollDismissesKeyboard(.interactively)
         }
         .onAppear { name = library.phoneName }
+        .onDisappear { library.rename(name) }
         .confirmationDialog("Forget this Mac?", isPresented: $confirmForget, titleVisibility: .visible) {
-            Button("Forget and remove wallpapers", role: .destructive) { library.forgetMac(); dismiss() }
+            Button("Forget and remove wallpapers", role: .destructive) { library.forgetMac() }
         }
     }
 }
