@@ -253,26 +253,71 @@ struct Step: View {
 
 // MARK: - Tabs
 
+enum AppTab: String, CaseIterable, Identifiable {
+    case now, library, settings
+    var id: String { rawValue }
+    var title: String {
+        switch self { case .now: return "Now"; case .library: return "Library"; case .settings: return "Settings" }
+    }
+    var icon: String {
+        switch self { case .now: return "sparkles"; case .library: return "square.grid.2x2"; case .settings: return "slider.horizontal.3" }
+    }
+}
+
+/// Our own floating tab bar. The system one keeps a black strip under it that the glow cannot paint over.
+struct FloatingBar: View {
+    @Binding var tab: AppTab
+    @Namespace private var slide
+
+    var body: some View {
+        HStack(spacing: 0) {
+            ForEach(AppTab.allCases) { item in
+                let on = tab == item
+                Button {
+                    UISelectionFeedbackGenerator().selectionChanged()
+                    withAnimation(.spring(response: 0.35, dampingFraction: 0.8)) { tab = item }
+                } label: {
+                    VStack(spacing: 3) {
+                        Image(systemName: item.icon).font(.system(size: 20, weight: .semibold))
+                        Text(item.title).font(.caption2.weight(.semibold))
+                    }
+                    .frame(maxWidth: .infinity).padding(.vertical, 10)
+                    .foregroundStyle(on ? Palette.orange : Color.white.opacity(0.7))
+                    .background {
+                        if on { Capsule().fill(Color.white.opacity(0.12)).matchedGeometryEffect(id: "tab", in: slide) }
+                    }
+                }
+                .buttonStyle(.plain)
+            }
+        }
+        .padding(6)
+        .glass(34)
+        .padding(.horizontal, 28)
+        .padding(.bottom, 4)
+    }
+}
+
 struct MainTabs: View {
     @EnvironmentObject var library: PhoneLibrary
     @Environment(\.scenePhase) private var phase
     @State private var lastAuto = Date.distantPast
-
-    init() {
-        let look = UITabBarAppearance()
-        look.configureWithTransparentBackground()
-        look.backgroundEffect = UIBlurEffect(style: .systemUltraThinMaterialDark)
-        UITabBar.appearance().standardAppearance = look
-        UITabBar.appearance().scrollEdgeAppearance = look
-    }
+    @State private var tab: AppTab = .now
+    @State private var libraryPath: [StoredPicture] = []
 
     var body: some View {
-        TabView {
-            NowScreen().tabItem { Label("Now", systemImage: "sparkles") }
-            LibraryScreen().tabItem { Label("Library", systemImage: "square.grid.2x2") }
-            SettingsView().tabItem { Label("Settings", systemImage: "slider.horizontal.3") }
+        Group {
+            switch tab {
+            case .now: NowScreen()
+            case .library: LibraryScreen(path: $libraryPath)
+            case .settings: SettingsView()
+            }
         }
-        .tint(Palette.orange)
+        .safeAreaInset(edge: .bottom, spacing: 0) {
+            // The picture page needs the room for its own buttons.
+            if tab != .library || libraryPath.isEmpty {
+                FloatingBar(tab: $tab)
+            }
+        }
         .onAppear { auto() }
         .onChange(of: phase) { _, new in if new == .active { auto() } }
     }
@@ -343,6 +388,7 @@ struct NowScreen: View {
 
 struct LibraryScreen: View {
     @EnvironmentObject var library: PhoneLibrary
+    @Binding var path: [StoredPicture]
     @State private var onlyHearts = false
 
     private let columns = Array(repeating: GridItem(.flexible(), spacing: 10), count: 3)
@@ -352,7 +398,7 @@ struct LibraryScreen: View {
     }
 
     var body: some View {
-        NavigationStack {
+        NavigationStack(path: $path) {
             ZStack {
                 Ambient()
                 ScrollView {
@@ -551,7 +597,6 @@ struct DetailView: View {
             .padding(.horizontal, 24).padding(.vertical, 12)
         }
         .toolbar(.hidden, for: .navigationBar)
-        .toolbar(.hidden, for: .tabBar)
     }
 }
 
