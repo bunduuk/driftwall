@@ -23,6 +23,7 @@ A big update to Styles, plus optional AI that runs entirely on your Mac.
 - **On this Mac** (Create): make AI wallpapers on your Mac with nothing sent anywhere. A one-time download of about 2.5 GB that is checked when it arrives, picks up where it left off if interrupted, and can be removed. Works best with AI enlarging on
 
 ### Other changes
+- Opening Driftwall no longer changes the wallpaper. It remembers the one on screen, and the timer carries on from when it last changed
 - Match the light (Settings): brighter wallpapers in Light mode or by day, darker ones in Dark mode or at night
 - Free AI pictures no longer show the service's logo in the corner
 - Faster and lighter: smoother scrolling in a big library, quicker AI enlarging using less memory, and the On this Mac model frees its memory soon after use

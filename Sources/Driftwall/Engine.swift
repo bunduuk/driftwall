@@ -19,7 +19,14 @@ final class Engine: ObservableObject {
     }
     @Published var entries: [LibraryEntry] = []
     @Published var status = "Starting"
-    @Published var currentID: String?
+    /// The wallpaper on screen. Remembered between launches, so opening the app does not change it.
+    @Published var currentID: String? {
+        didSet {
+            guard currentID != oldValue else { return }
+            UserDefaults.standard.set(currentID, forKey: "currentID")
+            if currentID != nil { UserDefaults.standard.set(Date(), forKey: "lastChange") }
+        }
+    }
 
     private static let timeFormatter: DateFormatter = {
         let f = DateFormatter()
@@ -307,7 +314,8 @@ final class Engine: ObservableObject {
         }
         WakeMonitor.start()
         applyShortcuts()
-        restartTimer()
+        restoreCurrent()
+        restartTimer(continuing: true)
         status = "Ready"
 
         DistributedNotificationCenter.default().addObserver(
@@ -318,7 +326,8 @@ final class Engine: ObservableObject {
 
         Task {
             await refillIfNeeded()
-            if currentID == nil { await next() }
+            // Only the very first time, when there is no wallpaper of ours yet. Reopening the app keeps what is on screen.
+            if currentID == nil, !settings.paused, UserDefaults.standard.object(forKey: "lastChange") == nil { await next() }
             await upscaleSmallImports()
             await analysePictures()
             await backfillTags()
@@ -331,16 +340,40 @@ final class Engine: ObservableObject {
 
     // MARK: - Triggers
 
-    private func restartTimer() {
+    /// Finds the wallpaper that was on screen when the app last closed.
+    private func restoreCurrent() {
+        if let saved = UserDefaults.standard.string(forKey: "currentID"), entries.contains(where: { $0.id == saved }) {
+            currentID = saved
+            return
+        }
+        // Otherwise, if the desktop already shows one of our pictures, that is the current one.
+        guard let screen = enabledScreens().first ?? NSScreen.main,
+              let shown = NSWorkspace.shared.desktopImageURL(for: screen)?.standardizedFileURL.path else { return }
+        if let entry = entries.first(where: { fileURL($0).standardizedFileURL.path == shown }) {
+            currentID = entry.id
+        }
+    }
+
+    /// Starts the change timer. When `continuing`, the first change comes when it was due before the app
+    /// closed, rather than a full interval from now.
+    private func restartTimer(continuing: Bool = false) {
         timer?.invalidate()
         let seconds = Double(max(1, settings.intervalMinutes)) * 60
-        timer = Timer.scheduledTimer(withTimeInterval: seconds, repeats: true) { [weak self] _ in
+        var first = seconds
+        if continuing, let last = UserDefaults.standard.object(forKey: "lastChange") as? Date {
+            // Never less than a minute, so opening the app never changes the wallpaper straight away.
+            first = max(60, seconds - Date().timeIntervalSince(last))
+            first = min(first, seconds)
+        }
+        let timer = Timer(fire: Date().addingTimeInterval(first), interval: seconds, repeats: true) { [weak self] _ in
             Task { @MainActor in
                 guard let self = self, !self.settings.paused else { return }
                 await self.next()
             }
         }
-        timer?.tolerance = min(60, seconds * 0.05)   // lets macOS group wake-ups, which saves battery
+        timer.tolerance = min(60, seconds * 0.05)   // lets macOS group wake-ups, which saves battery
+        RunLoop.main.add(timer, forMode: .common)
+        self.timer = timer
     }
 
     private func wakeTriggered() {
