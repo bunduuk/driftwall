@@ -130,7 +130,10 @@ final class PhoneLibrary: ObservableObject {
     /// Opens the Driftwall shortcut, which sets the wallpaper. iPhone apps cannot do that themselves.
     func runShortcut() {
         var parts = URLComponents(string: "shortcuts://run-shortcut")!
-        parts.queryItems = [URLQueryItem(name: "name", value: Config.shortcutName)]
+        parts.queryItems = [URLQueryItem(name: "name", value: Config.shortcutName),
+                            URLQueryItem(name: "x-success", value: "driftwallphone://done"),
+                            URLQueryItem(name: "x-cancel", value: "driftwallphone://done"),
+                            URLQueryItem(name: "x-error", value: "driftwallphone://done")]
         if let url = parts.url { UIApplication.shared.open(url) }
     }
 

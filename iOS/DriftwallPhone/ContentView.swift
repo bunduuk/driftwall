@@ -79,38 +79,6 @@ struct GlassButton: ButtonStyle {
     }
 }
 
-/// Phone, Mac or both: where a change of wallpaper lands.
-struct TargetPicker: View {
-    @EnvironmentObject var library: PhoneLibrary
-    @Namespace private var slide
-
-    var body: some View {
-        HStack(spacing: 4) {
-            ForEach(WallpaperTarget.allCases, id: \.self) { option in
-                let selected = library.target == option
-                Button {
-                    UISelectionFeedbackGenerator().selectionChanged()
-                    withAnimation(.spring(response: 0.38, dampingFraction: 0.78)) { library.setTarget(option) }
-                } label: {
-                    HStack(spacing: 6) {
-                        Image(systemName: option.icon)
-                        Text(option.title).lineLimit(1)
-                    }
-                    .font(.subheadline.weight(.semibold))
-                    .frame(maxWidth: .infinity).padding(.vertical, 11)
-                    .foregroundStyle(selected ? Color.black : Color.white.opacity(0.85))
-                    .background {
-                        if selected { Capsule().fill(Palette.orange).matchedGeometryEffect(id: "pill", in: slide) }
-                    }
-                }
-                .buttonStyle(.plain)
-            }
-        }
-        .padding(4)
-        .glass(26)
-    }
-}
-
 // MARK: - Pictures from the phone's own storage
 
 enum Thumbs {
@@ -411,7 +379,7 @@ struct NowCard: View {
             if let current = library.current {
                 PictureView(id: current.id, maxPixel: 900)
                     .aspectRatio(phoneRatio, contentMode: .fit)
-                    .frame(maxHeight: 420)
+                    .frame(maxWidth: 300)
                     .clipShape(RoundedRectangle(cornerRadius: 42, style: .continuous))
                     .overlay(RoundedRectangle(cornerRadius: 42, style: .continuous).strokeBorder(Color.white.opacity(0.28), lineWidth: 1.5))
                     .background {
@@ -423,7 +391,6 @@ struct NowCard: View {
                 Text(caption)
                     .font(.caption.weight(.medium)).foregroundStyle(.white.opacity(0.75))
                     .padding(.horizontal, 14).padding(.vertical, 7).glass(20)
-                TargetPicker()
                 HStack(spacing: 12) {
                     Button {
                         UIImpactFeedbackGenerator(style: .medium).impactOccurred()
@@ -492,7 +459,6 @@ struct DetailView: View {
                     .overlay(RoundedRectangle(cornerRadius: 40, style: .continuous).strokeBorder(Color.white.opacity(0.28), lineWidth: 1.5))
                     .shadow(color: .black.opacity(0.5), radius: 24, y: 12)
                     .padding(.top, 28)
-                TargetPicker()
                 HStack(spacing: 12) {
                     Button {
                         UIImpactFeedbackGenerator(style: .medium).impactOccurred()

@@ -32,6 +32,9 @@ targets:
         NSCameraUsageDescription: Driftwall uses the camera only to scan the code shown on your Mac.
         NSLocalNetworkUsageDescription: Driftwall talks to your Mac to get wallpapers, over Wi-Fi or when it is nearby.
         NSBonjourServices: [_driftwallphone._tcp]
+        CFBundleURLTypes:
+          - CFBundleURLName: app.driftwall.phone
+            CFBundleURLSchemes: [driftwallphone]
         LSApplicationQueriesSchemes: [shortcuts]
     settings:
       base:
