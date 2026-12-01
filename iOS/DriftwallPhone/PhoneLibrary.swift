@@ -112,13 +112,47 @@ final class PhoneLibrary: ObservableObject {
         if let url = parts.url { UIApplication.shared.open(url) }
     }
 
+    /// Hands the bundled shortcut to the Shortcuts app, which shows its own Add Shortcut screen for you to confirm.
     func installShortcut() {
-        if let url = URL(string: Config.shortcutInstallURL), !Config.shortcutInstallURL.isEmpty {
-            UIApplication.shared.open(url)
-        } else if let url = URL(string: "shortcuts://create-shortcut") {
-            UIApplication.shared.open(url)
+        guard let file = Config.shortcutFile else {
+            message = "The shortcut file is missing from this build."
+            return
+        }
+        // Shortcuts opens it from a copy outside the app bundle.
+        let copy = FileManager.default.temporaryDirectory.appendingPathComponent("Driftwall.shortcut")
+        try? FileManager.default.removeItem(at: copy)
+        do { try FileManager.default.copyItem(at: file, to: copy) } catch {
+            message = "Could not prepare the shortcut: \(error.localizedDescription)"
+            return
+        }
+        guard let window = UIApplication.shared.connectedScenes.compactMap({ ($0 as? UIWindowScene)?.keyWindow }).first,
+              let top = Self.topController(from: window.rootViewController) else { return }
+        let controller = UIDocumentInteractionController(url: copy)
+        controller.uti = "com.apple.shortcuts.shortcut"
+        Self.holder = controller
+        let anchor = CGRect(x: window.bounds.midX, y: window.bounds.maxY - 60, width: 1, height: 1)
+        if !controller.presentOpenInMenu(from: anchor, in: top.view, animated: true) {
+            message = "Could not open Shortcuts. Open the app Shortcuts once and try again."
         }
     }
 
-    var hasInstallLink: Bool { !Config.shortcutInstallURL.isEmpty }
+    private static var holder: UIDocumentInteractionController?
+
+    private static func topController(from root: UIViewController?) -> UIViewController? {
+        var top = root
+        while let next = top?.presentedViewController { top = next }
+        return top
+    }
+
+    func openShortcuts() {
+        if let url = URL(string: "shortcuts://") { UIApplication.shared.open(url) }
+    }
+
+    /// Whether the person has said they added the shortcut. The app cannot see Shortcuts' list.
+    @Published var shortcutAdded = UserDefaults.standard.bool(forKey: "shortcutAdded")
+
+    func markShortcutAdded(_ added: Bool) {
+        shortcutAdded = added
+        UserDefaults.standard.set(added, forKey: "shortcutAdded")
+    }
 }

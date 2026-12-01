@@ -1,10 +1,9 @@
 import Foundation
 
 enum Config {
-    /// The shared link to the ready-made Driftwall shortcut (Shortcuts, Share, Copy iCloud Link).
-    /// When this is filled in, the app can add the shortcut with one tap. Until then it shows the manual steps.
-    static let shortcutInstallURL = ""
-
-    /// The name the shortcut must have for the app to run it.
+    /// The name the shortcut must have for the app to run it. The ready-made shortcut bundled in the app has this name.
     static let shortcutName = "Driftwall"
+
+    /// The signed shortcut file shipped inside the app (Driftwall.shortcut).
+    static var shortcutFile: URL? { Bundle.main.url(forResource: "Driftwall", withExtension: "shortcut") }
 }

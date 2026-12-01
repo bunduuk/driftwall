@@ -200,6 +200,7 @@ struct HomeView: View {
                 VStack(alignment: .leading, spacing: 20) {
                     NowCard()
                     statusLine
+                    if !library.shortcutAdded { ShortcutCard() }
                     if library.pictures.isEmpty {
                         VStack(spacing: 8) {
                             Image(systemName: "photo.on.rectangle.angled").font(.largeTitle).foregroundStyle(.secondary)
@@ -316,6 +317,30 @@ struct NowCard: View {
     }
 }
 
+/// Shown until the person says the shortcut is added. Apple shows its own confirmation, so this is one tap plus one.
+struct ShortcutCard: View {
+    @EnvironmentObject var library: PhoneLibrary
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            Label("One last step", systemImage: "wand.and.stars").font(.headline)
+            Text("iPhone only lets Shortcuts change the wallpaper. Add the ready-made Driftwall shortcut, then confirm it in the screen Apple shows.")
+                .font(.subheadline).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+            HStack(spacing: 12) {
+                Button { library.installShortcut() } label: {
+                    Text("Add the shortcut").frame(maxWidth: .infinity).padding(.vertical, 6)
+                }
+                .buttonStyle(.borderedProminent)
+                Button("Done") { library.markShortcutAdded(true) }
+                    .buttonStyle(.bordered).padding(.vertical, 6)
+            }
+        }
+        .padding(18)
+        .background(Palette.orange.opacity(0.12), in: RoundedRectangle(cornerRadius: 20, style: .continuous))
+        .overlay(RoundedRectangle(cornerRadius: 20, style: .continuous).stroke(Palette.orange.opacity(0.3)))
+    }
+}
+
 // MARK: - One picture
 
 struct DetailView: View {
@@ -396,13 +421,13 @@ struct SettingsView: View {
                 }
 
                 Section {
-                    Button(library.hasInstallLink ? "Add the Driftwall shortcut" : "Open Shortcuts") { library.installShortcut() }
+                    Button("Add the Driftwall shortcut") { library.installShortcut() }
+                    Button("Open Shortcuts") { library.openShortcuts() }
                     VStack(alignment: .leading, spacing: 8) {
-                        Text("iPhone does not let apps change the wallpaper, so Set wallpaper runs a small shortcut called “\(Config.shortcutName)”.")
-                        if !library.hasInstallLink {
-                            Text("Make it once in Shortcuts: add Get Wallpaper from Driftwall, then Set Wallpaper, and name it “\(Config.shortcutName)”.")
-                        }
-                        Text("To change it by itself, add an automation in Shortcuts, for example every morning or when you plug in, and make it run “\(Config.shortcutName)”. Apple does not allow an app to create that for you.")
+                        Text("To change the wallpaper by itself, add an automation once. Apple does not let an app do this for you.")
+                        Text("1. In Shortcuts, tap Automation, then +, then Time of Day.")
+                        Text("2. Choose a time, tap Next, then Add Action and pick Run Shortcut, then Driftwall.")
+                        Text("3. Tap Next, turn off Ask Before Running, and Done.")
                     }
                     .font(.footnote).foregroundStyle(.secondary)
                 } header: { Text("Wallpaper shortcut") }

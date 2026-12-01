@@ -7,7 +7,7 @@ Your Mac's Driftwall wallpapers, cut to fit an iPhone, with the same wallpaper o
 - **Fits your phone:** the app tells the Mac its exact screen size, and the Mac cuts each picture to it, around the most eye-catching part.
 - **Stored on the phone:** pictures live in the app (not iCloud, not in backups). The number kept is set in Settings (20 to 150).
 - Pick a wallpaper on either device and the other follows the next time they meet. Hearts sync too.
-- iPhone apps cannot set the wallpaper themselves. Driftwall adds a **Get Driftwall Wallpaper** action to Shortcuts. Make a shortcut called "Driftwall" with that action followed by **Set Wallpaper**; **Set wallpaper** in the app then runs it. For automatic changes add an automation in Shortcuts that runs it (Apple does not let an app create one). To offer a one-tap install, share the shortcut (Share, Copy iCloud Link) and put the link in `Config.swift`.
+- iPhone apps cannot set the wallpaper themselves. Driftwall adds a **Get Driftwall Wallpaper** action to Shortcuts. The app ships a ready-made signed shortcut called "Driftwall" (Get Driftwall Wallpaper, then Set Wallpaper). The app offers to add it and Apple shows its own confirmation. **Set wallpaper** in the app runs it. For automatic changes add an automation in Shortcuts that runs it (Apple does not let an app create one); the app lists the three steps. The shortcut is tied to this build's bundle id and team, so if you change those, export a fresh one from Shortcuts (Share, Options, File) and replace `Driftwall.shortcut`.
 - Away from home the phone keeps working from the pictures it already has and catches up when it next reaches the Mac.
 
 ## Build and install (free Apple ID)
