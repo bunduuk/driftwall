@@ -9,9 +9,9 @@ struct ContentView: View {
             MainTabs()
         } else {
             ZStack {
-                Ambient()
                 OnboardingView()
             }
+        .background { Ambient() }
         }
     }
 }
@@ -27,17 +27,13 @@ extension View {
     }
 }
 
-/// The wallpaper on show, blown up and blurred into a soft glow behind everything.
-/// It is drawn as a background, so it never changes how big the page is or pushes content under the status bar.
+/// The wallpaper on show, blown up and blurred into a soft glow.
+/// Always use it as a page's background (`.background { Ambient() }`), so it reaches every screen edge
+/// without changing how big the page is.
 struct Ambient: View {
     @EnvironmentObject var library: PhoneLibrary
 
     var body: some View {
-        Color.clear
-            .background { glow.ignoresSafeArea() }
-    }
-
-    private var glow: some View {
         ZStack {
             Palette.background
             if let id = library.current?.id, library.isPaired {
@@ -54,7 +50,7 @@ struct Ambient: View {
                 .offset(x: -120, y: 260)
             LinearGradient(colors: [.black.opacity(0.30), .black.opacity(0.72)], startPoint: .top, endPoint: .bottom)
         }
-        .drawingGroup()
+        .ignoresSafeArea()
         .animation(.easeInOut(duration: 0.9), value: library.current?.id)
     }
 }
@@ -363,7 +359,6 @@ struct NowScreen: View {
 
     var body: some View {
         ZStack {
-            Ambient()
             ScrollView {
                 VStack(alignment: .leading, spacing: 22) {
                     VStack(alignment: .leading, spacing: 2) {
@@ -381,6 +376,7 @@ struct NowScreen: View {
             .scrollIndicators(.hidden)
             .refreshable { await library.sync() }
         }
+        .background { Ambient() }
     }
 }
 
@@ -400,7 +396,6 @@ struct LibraryScreen: View {
     var body: some View {
         NavigationStack(path: $path) {
             ZStack {
-                Ambient()
                 ScrollView {
                     VStack(alignment: .leading, spacing: 16) {
                         HStack(alignment: .firstTextBaseline) {
@@ -454,6 +449,7 @@ struct LibraryScreen: View {
                 .scrollIndicators(.hidden)
                 .refreshable { await library.sync() }
             }
+        .background { Ambient() }
             .toolbar(.hidden, for: .navigationBar)
             .navigationDestination(for: StoredPicture.self) { picture in
                 DetailView(picture: picture)
@@ -562,7 +558,6 @@ struct DetailView: View {
 
     var body: some View {
         ZStack {
-            Ambient()
             VStack(spacing: 18) {
                 HStack {
                     Button { dismiss() } label: {
@@ -596,6 +591,7 @@ struct DetailView: View {
             }
             .padding(.horizontal, 24).padding(.vertical, 12)
         }
+        .background { Ambient() }
         .toolbar(.hidden, for: .navigationBar)
     }
 }
@@ -679,7 +675,6 @@ struct SettingsView: View {
 
     var body: some View {
         ZStack {
-            Ambient()
             ScrollView {
                 VStack(spacing: 16) {
                     HStack {
@@ -759,6 +754,7 @@ struct SettingsView: View {
             .scrollIndicators(.hidden)
             .scrollDismissesKeyboard(.interactively)
         }
+        .background { Ambient() }
         .onAppear {
             name = library.phoneName
             storage = library.storageText
