@@ -249,12 +249,23 @@ struct Step: View {
 
 // MARK: - Home
 
+enum Route: Identifiable {
+    case settings
+    case picture(StoredPicture)
+
+    var id: String {
+        switch self {
+        case .settings: return "settings"
+        case .picture(let picture): return "picture-" + picture.id
+        }
+    }
+}
+
 struct HomeView: View {
     @EnvironmentObject var library: PhoneLibrary
     @Environment(\.scenePhase) private var phase
     @State private var lastAuto = Date.distantPast
-    @State private var showSettings = false
-    @State private var opened: StoredPicture?
+    @State private var route: Route?
 
     private let columns = Array(repeating: GridItem(.flexible(), spacing: 10), count: 3)
 
@@ -273,8 +284,12 @@ struct HomeView: View {
             .scrollIndicators(.hidden)
             .refreshable { await library.sync() }
             .toolbar(.hidden, for: .navigationBar)
-            .sheet(isPresented: $showSettings) { SettingsView() }
-            .sheet(item: $opened) { picture in DetailView(picture: picture) }
+            .fullScreenCover(item: $route) { route in
+                switch route {
+                case .settings: SettingsView()
+                case .picture(let picture): DetailView(picture: picture)
+                }
+            }
         }
         .onAppear { auto() }
         .onChange(of: phase) { _, new in if new == .active { auto() } }
@@ -288,7 +303,7 @@ struct HomeView: View {
                     .font(.footnote).foregroundStyle(.white.opacity(0.55))
             }
             Spacer()
-            Button { showSettings = true } label: {
+            Button { route = .settings } label: {
                 Image(systemName: "slider.horizontal.3").font(.title3).foregroundStyle(Palette.orange)
                     .frame(width: 46, height: 46).glass(23)
             }
@@ -315,7 +330,7 @@ struct HomeView: View {
                     let isCurrent = picture.id == library.state.currentID
                     Button {
                         UIImpactFeedbackGenerator(style: .light).impactOccurred()
-                        opened = picture
+                        route = .picture(picture)
                     } label: {
                         PictureView(id: picture.id, maxPixel: 360)
                             .aspectRatio(phoneRatio, contentMode: .fit)
@@ -449,18 +464,15 @@ struct DetailView: View {
 
     var body: some View {
         ZStack {
-            Palette.background.ignoresSafeArea()
-            PictureView(id: picture.id, maxPixel: 200)
-                .scaleEffect(1.7).blur(radius: 70).opacity(0.6).ignoresSafeArea()
+            Ambient()
             VStack(spacing: 18) {
                 HStack {
                     Spacer()
                     Button { dismiss() } label: {
                         Image(systemName: "xmark").font(.headline).foregroundStyle(.white)
-                            .frame(width: 42, height: 42).glass(21)
+                            .frame(width: 44, height: 44).glass(22)
                     }
                 }
-                // The picture takes whatever height is left, so the buttons are never pushed off the screen.
                 PictureView(id: picture.id, maxPixel: 1200)
                     .aspectRatio(phoneRatio, contentMode: .fit)
                     .clipShape(RoundedRectangle(cornerRadius: 36, style: .continuous))
@@ -485,15 +497,77 @@ struct DetailView: View {
                     .buttonStyle(GlassButton())
                 }
             }
-            .padding(.horizontal, 24).padding(.top, 20).padding(.bottom, 24)
+            .padding(.horizontal, 24).padding(.vertical, 12)
         }
-        .presentationDetents([.large])
-        .presentationDragIndicator(.visible)
-        .presentationCornerRadius(36)
     }
 }
 
 // MARK: - Settings
+
+/// Phone, Mac or both: where a change of wallpaper lands.
+struct TargetPicker: View {
+    @EnvironmentObject var library: PhoneLibrary
+    @Namespace private var slide
+
+    var body: some View {
+        HStack(spacing: 4) {
+            ForEach(WallpaperTarget.allCases, id: \.self) { option in
+                let selected = library.target == option
+                Button {
+                    UISelectionFeedbackGenerator().selectionChanged()
+                    withAnimation(.spring(response: 0.38, dampingFraction: 0.78)) { library.setTarget(option) }
+                } label: {
+                    HStack(spacing: 6) {
+                        Image(systemName: option.icon)
+                        Text(option.title).lineLimit(1)
+                    }
+                    .font(.subheadline.weight(.semibold))
+                    .frame(maxWidth: .infinity).padding(.vertical, 11)
+                    .foregroundStyle(selected ? Color.black : Color.white.opacity(0.85))
+                    .background {
+                        if selected { Capsule().fill(Palette.orange).matchedGeometryEffect(id: "pill", in: slide) }
+                    }
+                }
+                .buttonStyle(.plain)
+            }
+        }
+        .padding(4)
+        .background(Color.black.opacity(0.25), in: Capsule())
+    }
+}
+
+struct Panel<Content: View>: View {
+    let title: String
+    var icon: String?
+    @ViewBuilder var content: Content
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 14) {
+            HStack(spacing: 8) {
+                if let icon { Image(systemName: icon).foregroundStyle(Palette.orange) }
+                Text(title).font(.headline)
+            }
+            content
+        }
+        .padding(18)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .glass(26)
+    }
+}
+
+struct InfoRow: View {
+    let title: String
+    let value: String
+
+    var body: some View {
+        HStack {
+            Text(title).foregroundStyle(.white.opacity(0.65))
+            Spacer()
+            Text(value).fontWeight(.medium)
+        }
+        .font(.subheadline)
+    }
+}
 
 struct SettingsView: View {
     @EnvironmentObject var library: PhoneLibrary
@@ -501,74 +575,102 @@ struct SettingsView: View {
     @State private var name = ""
     @State private var confirmForget = false
 
+    private func note(_ text: String) -> some View {
+        Text(text).font(.footnote).foregroundStyle(.white.opacity(0.55)).fixedSize(horizontal: false, vertical: true)
+    }
+
     var body: some View {
-        NavigationStack {
-            Form {
-                Section {
-                    Picker("Change wallpaper on", selection: Binding(get: { library.target }, set: { library.setTarget($0) })) {
-                        ForEach(WallpaperTarget.allCases, id: \.self) { Text($0.title).tag($0) }
+        ZStack {
+            Ambient()
+            ScrollView {
+                VStack(spacing: 16) {
+                    HStack {
+                        Text("Settings").font(.system(size: 34, weight: .bold, design: .rounded))
+                        Spacer()
+                        Button {
+                            library.rename(name)
+                            dismiss()
+                        } label: {
+                            Image(systemName: "xmark").font(.headline).foregroundStyle(.white)
+                                .frame(width: 44, height: 44).glass(22)
+                        }
                     }
-                    .pickerStyle(.segmented)
-                    Text("Phone sets this phone's wallpaper. Mac changes the Mac to match. Both does both. It applies to the buttons and to the shortcut.")
-                        .font(.footnote).foregroundStyle(.secondary)
-                } header: { Text("Where changes go") }
+                    .padding(.top, 8)
 
-                Section("This phone") {
-                    TextField("Name", text: $name)
-                        .onSubmit { library.rename(name) }
-                    let size = Storage.screenSize
-                    LabeledContent("Screen", value: "\(size.width) × \(size.height)")
-                    LabeledContent("Stored on phone", value: library.storageText)
-                    Picker("Keep", selection: Binding(get: { library.keepCount }, set: { library.setKeepCount($0) })) {
-                        ForEach([20, 40, 80, 150], id: \.self) { Text("\($0) wallpapers").tag($0) }
+                    Panel(title: "Change wallpaper on", icon: "square.on.square") {
+                        TargetPicker()
+                        note("Phone sets this phone. Mac makes the Mac match. Both does both. This applies to the buttons and to the shortcut.")
                     }
-                    Text("Wallpapers live in this app, not in iCloud, and are left out of backups.")
-                        .font(.footnote).foregroundStyle(.secondary)
-                }
 
-                Section("Your Mac") {
-                    LabeledContent("Connected to", value: library.mac?.name ?? "—")
-                    if let synced = library.state.syncedAt {
-                        LabeledContent("Last synced", value: synced.formatted(.relative(presentation: .named)))
+                    Panel(title: "This phone", icon: "iphone") {
+                        TextField("Name", text: $name)
+                            .padding(12).background(Color.black.opacity(0.25), in: RoundedRectangle(cornerRadius: 14, style: .continuous))
+                            .onSubmit { library.rename(name) }
+                        let size = Storage.screenSize
+                        InfoRow(title: "Screen", value: "\(size.width) × \(size.height)")
+                        InfoRow(title: "Stored on phone", value: library.storageText)
+                        VStack(alignment: .leading, spacing: 8) {
+                            Text("Keep on this phone").font(.subheadline).foregroundStyle(.white.opacity(0.65))
+                            HStack(spacing: 8) {
+                                ForEach([20, 40, 80, 150], id: \.self) { count in
+                                    let on = library.keepCount == count
+                                    Button { library.setKeepCount(count) } label: {
+                                        Text("\(count)").font(.subheadline.weight(.semibold))
+                                            .frame(maxWidth: .infinity).padding(.vertical, 10)
+                                            .foregroundStyle(on ? Color.black : .white)
+                                            .background(on ? Palette.orange : Color.black.opacity(0.25), in: Capsule())
+                                    }
+                                    .buttonStyle(.plain)
+                                }
+                            }
+                        }
+                        note("Wallpapers live in this app, not in iCloud, and are left out of backups.")
                     }
-                    Button {
-                        Task { await library.sync() }
-                    } label: {
-                        HStack { Text("Sync now"); Spacer(); if library.syncing { ProgressView() } }
-                    }
-                    if let message = library.message {
-                        Text(message).font(.footnote).foregroundStyle(Palette.orange)
-                    }
-                }
 
-                Section {
-                    Button("Add the Driftwall shortcut") { library.installShortcut() }
-                    Button("Open Shortcuts") { library.openShortcuts() }
-                    VStack(alignment: .leading, spacing: 8) {
-                        Text("To change the wallpaper by itself, add an automation once. Apple does not let an app do this for you.")
-                        Text("1. In Shortcuts, tap Automation, then +, then Time of Day.")
-                        Text("2. Choose a time, tap Next, then Add Action and pick Run Shortcut, then Driftwall.")
-                        Text("3. Tap Next, turn off Ask Before Running, and Done.")
+                    Panel(title: "Your Mac", icon: "laptopcomputer") {
+                        InfoRow(title: "Linked to", value: library.mac?.name ?? "None")
+                        if let synced = library.state.syncedAt {
+                            InfoRow(title: "Last synced", value: synced.formatted(.relative(presentation: .named)))
+                        }
+                        Button { Task { await library.sync() } } label: {
+                            HStack(spacing: 8) {
+                                if library.syncing { ProgressView() }
+                                Text(library.syncing ? "Syncing…" : "Sync now")
+                            }
+                        }
+                        .buttonStyle(GlassButton())
+                        .disabled(library.syncing)
+                        if let message = library.message {
+                            Text(message).font(.footnote).foregroundStyle(Palette.orange).fixedSize(horizontal: false, vertical: true)
+                        }
                     }
-                    .font(.footnote).foregroundStyle(.secondary)
-                } header: { Text("Wallpaper shortcut") }
 
-                Section {
+                    Panel(title: "Wallpaper shortcut", icon: "wand.and.stars") {
+                        note("iPhone only lets the Shortcuts app change the wallpaper, so Set wallpaper runs a small shortcut called “\(Config.shortcutName)”.")
+                        HStack(spacing: 12) {
+                            Button { library.installShortcut() } label: { Text("Add the shortcut") }
+                                .buttonStyle(GlowButton())
+                            Button { library.openShortcuts() } label: { Image(systemName: "arrow.up.forward.app") }
+                                .buttonStyle(GlassButton())
+                        }
+                        Divider().overlay(Color.white.opacity(0.12))
+                        Text("To change it by itself").font(.subheadline.weight(.semibold))
+                        note("In Shortcuts: Automation, then +, then Time of Day. Pick a time, add Run Shortcut, choose Driftwall, and turn off Ask Before Running. Apple does not allow an app to create this for you.")
+                    }
+
                     Button("Forget this Mac", role: .destructive) { confirmForget = true }
-                } footer: {
-                    Text("Removes the wallpapers from this phone. Also press Unpair on the Mac.")
+                        .font(.subheadline.weight(.semibold))
+                        .padding(.vertical, 8)
+                    note("Removes the wallpapers from this phone. Also press Unpair on the Mac.")
                 }
+                .padding(.horizontal, 20).padding(.bottom, 40)
             }
-            .scrollContentBackground(.hidden)
-            .background(Palette.background.ignoresSafeArea())
-            .navigationTitle("Settings")
-            .navigationBarTitleDisplayMode(.inline)
-            .toolbar { ToolbarItem(placement: .confirmationAction) { Button("Done") { library.rename(name); dismiss() } } }
-            .onAppear { name = library.phoneName }
-            .confirmationDialog("Forget this Mac?", isPresented: $confirmForget, titleVisibility: .visible) {
-                Button("Forget and remove wallpapers", role: .destructive) { library.forgetMac(); dismiss() }
-            }
+            .scrollIndicators(.hidden)
+            .scrollDismissesKeyboard(.interactively)
         }
-        .presentationDetents([.large])
+        .onAppear { name = library.phoneName }
+        .confirmationDialog("Forget this Mac?", isPresented: $confirmForget, titleVisibility: .visible) {
+            Button("Forget and remove wallpapers", role: .destructive) { library.forgetMac(); dismiss() }
+        }
     }
 }
