@@ -65,3 +65,7 @@ Driftwall's code is MIT licensed, see [LICENSE](LICENSE).
 Wallpapers belong to their authors and are never stored in this repository. They are downloaded to your Mac from Wallhaven, Pexels and Unsplash (credit the photographers), and Wikimedia Commons (licences vary, each picture links back to its page).
 
 AI pictures are subject to the terms of the service that made them: [Pollinations](https://pollinations.ai), [Cloudflare](https://www.cloudflare.com/service-specific-terms-application-services/), [SiliconFlow](https://www.siliconflow.com/terms-of-service), [fal.ai](https://fal.ai/terms), [OpenAI](https://openai.com/policies/), Apple. Read them before sharing or publishing what they make.
+
+## iPhone
+
+A first iPhone app is in [`iOS/`](iOS/README.md). It shows your Mac's wallpapers cut to fit the phone and keeps the same wallpaper on both, using Shortcuts to set it (iPhone apps cannot set the wallpaper themselves). Turn on **Devices, Sync with iPhone** on the Mac, then build the app with Xcode as described there.

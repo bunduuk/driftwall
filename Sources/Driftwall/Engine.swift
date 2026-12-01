@@ -402,6 +402,22 @@ final class Engine: ObservableObject {
 
     // MARK: - Changing the wallpaper
 
+    /// Shows one particular picture, for example the one picked on the iPhone.
+    func show(_ id: String, reason: String = "") {
+        guard let index = entries.firstIndex(where: { $0.id == id }), !entries[index].disliked else { return }
+        let screens = enabledScreens()
+        guard !screens.isEmpty else { return }
+        do {
+            try WallpaperSetter.set(fileURL(entries[index]), on: screens)
+            entries[index].timesShown += 1
+            currentID = id
+            status = "Changed\(reason) at \(Self.timeFormatter.string(from: Date()))"
+            saveLibrary()
+        } catch {
+            status = "Could not set wallpaper: \(error.localizedDescription)"
+        }
+    }
+
     func next(allowRetry: Bool = true) async {
         var pool = entries.indices.filter { !entries[$0].disliked && entries[$0].timesShown == 0 }
         if pool.isEmpty {

@@ -2,6 +2,7 @@
 
 ## 0.1.5
 
+- Devices: Sync with iPhone. Saves a copy of each wallpaper cut to fit an iPhone screen (around the most eye-catching part) to iCloud Drive, for the new Driftwall iPhone app. Pick a wallpaper on either device and the other follows
 - Opening Driftwall no longer changes the wallpaper. It remembers the one on screen, and the timer carries on from when it last changed
 
 ## 0.1.4

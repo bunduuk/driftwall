@@ -13,6 +13,7 @@ struct DevicesPage: View {
 
             thisMac
             displaysCard
+            PhoneSyncCard()
             nearbyCard
             householdCard
             sharedByYou

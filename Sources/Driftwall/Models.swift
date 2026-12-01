@@ -185,6 +185,7 @@ struct AppSettings: Codable {
     var aiEnlarge = false              // enlarge pictures with the downloaded AI model
     var enlargeModel = "fast"          // which model: fast or best
     var enlargeSharpen = "off"         // extra sharpening after enlarging: off, light, medium, strong
+    var phoneSync = false              // keep phone-shaped copies in iCloud Drive for the iPhone app
 
     init() {}
 
@@ -270,6 +271,7 @@ struct AppSettings: Codable {
         aiEnlarge = try c.decodeIfPresent(Bool.self, forKey: .aiEnlarge) ?? aiEnlarge
         enlargeModel = try c.decodeIfPresent(String.self, forKey: .enlargeModel) ?? enlargeModel
         enlargeSharpen = try c.decodeIfPresent(String.self, forKey: .enlargeSharpen) ?? enlargeSharpen
+        phoneSync = try c.decodeIfPresent(Bool.self, forKey: .phoneSync) ?? phoneSync
     }
 }
 

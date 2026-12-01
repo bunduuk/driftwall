@@ -129,6 +129,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         Task { @MainActor in
             Engine.shared.start()
             Household.shared.start()
+            PhoneSync.shared.start()
             LocalShare.shared.apply()
             AIStudio.shared.start()
             StatusDrop.install()
