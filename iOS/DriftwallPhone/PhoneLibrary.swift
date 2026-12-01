@@ -28,21 +28,22 @@ final class PhoneLibrary: ObservableObject {
         }
         let clean = name.trimmingCharacters(in: .whitespacesAndNewlines)
         syncing = true
-        defer { syncing = false }
         do {
             try await MacLink.pair(code, phoneName: clean.isEmpty ? "My iPhone" : String(clean.prefix(40)))
-            phoneName = Storage.phoneName
-            reload()
-            await sync()
-            return true
         } catch {
+            syncing = false
             message = error.localizedDescription
             return false
         }
+        syncing = false
+        phoneName = Storage.phoneName
+        reload()
+        await sync()
+        return true
     }
 
     func sync() async {
-        guard isPaired, !syncing || progress == nil else { return }
+        guard isPaired, !syncing else { return }
         syncing = true
         progress = nil
         message = nil

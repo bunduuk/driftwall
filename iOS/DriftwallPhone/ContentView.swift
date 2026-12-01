@@ -27,31 +27,35 @@ extension View {
     }
 }
 
-/// The wallpaper on show, blown up and blurred into a slowly moving glow behind everything.
+/// The wallpaper on show, blown up and blurred into a soft glow behind everything.
+/// It is drawn as a background, so it never changes how big the page is or pushes content under the status bar.
 struct Ambient: View {
     @EnvironmentObject var library: PhoneLibrary
-    @State private var drift = false
 
     var body: some View {
+        Color.clear
+            .background { glow.ignoresSafeArea() }
+    }
+
+    private var glow: some View {
         ZStack {
             Palette.background
             if let id = library.current?.id, library.isPaired {
-                PictureView(id: id, maxPixel: 200)
+                PictureView(id: id, maxPixel: 120)
                     .scaleEffect(1.7)
-                    .blur(radius: 70)
+                    .blur(radius: 60)
                     .opacity(0.6)
                     .id(id)
                     .transition(.opacity)
             }
-            Circle().fill(Palette.orange.opacity(0.22)).frame(width: 320, height: 320).blur(radius: 90)
-                .offset(x: drift ? 120 : -120, y: drift ? -260 : -170)
-            Circle().fill(Palette.teal.opacity(0.4)).frame(width: 380, height: 380).blur(radius: 100)
-                .offset(x: drift ? -140 : 140, y: drift ? 300 : 210)
+            Circle().fill(Palette.orange.opacity(0.2)).frame(width: 300, height: 300).blur(radius: 80)
+                .offset(x: 110, y: -230)
+            Circle().fill(Palette.teal.opacity(0.4)).frame(width: 340, height: 340).blur(radius: 90)
+                .offset(x: -120, y: 260)
             LinearGradient(colors: [.black.opacity(0.30), .black.opacity(0.72)], startPoint: .top, endPoint: .bottom)
         }
-        .ignoresSafeArea()
+        .drawingGroup()
         .animation(.easeInOut(duration: 0.9), value: library.current?.id)
-        .onAppear { withAnimation(.easeInOut(duration: 10).repeatForever(autoreverses: true)) { drift = true } }
     }
 }
 
@@ -621,6 +625,7 @@ struct InfoRow: View {
 struct SettingsView: View {
     @EnvironmentObject var library: PhoneLibrary
     @State private var name = ""
+    @State private var storage = ""
     @State private var confirmForget = false
 
     private func note(_ text: String) -> some View {
@@ -649,7 +654,7 @@ struct SettingsView: View {
                             .onSubmit { library.rename(name) }
                         let size = Storage.screenSize
                         InfoRow(title: "Screen", value: "\(size.width) × \(size.height)")
-                        InfoRow(title: "Stored on phone", value: library.storageText)
+                        InfoRow(title: "Stored on phone", value: storage)
                         VStack(alignment: .leading, spacing: 8) {
                             Text("Keep on this phone").font(.subheadline).foregroundStyle(.white.opacity(0.65))
                             HStack(spacing: 8) {
@@ -709,7 +714,11 @@ struct SettingsView: View {
             .scrollIndicators(.hidden)
             .scrollDismissesKeyboard(.interactively)
         }
-        .onAppear { name = library.phoneName }
+        .onAppear {
+            name = library.phoneName
+            storage = library.storageText
+        }
+        .onChange(of: library.syncing) { _, busy in if !busy { storage = library.storageText } }
         .onDisappear { library.rename(name) }
         .confirmationDialog("Forget this Mac?", isPresented: $confirmForget, titleVisibility: .visible) {
             Button("Forget and remove wallpapers", role: .destructive) { library.forgetMac() }
