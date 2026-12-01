@@ -378,8 +378,8 @@ struct NowCard: View {
         VStack(spacing: 18) {
             if let current = library.current {
                 PictureView(id: current.id, maxPixel: 900)
-                    .aspectRatio(phoneRatio, contentMode: .fit)
-                    .frame(maxWidth: 300)
+                    .frame(maxWidth: .infinity)
+                    .frame(height: 420)
                     .clipShape(RoundedRectangle(cornerRadius: 42, style: .continuous))
                     .overlay(RoundedRectangle(cornerRadius: 42, style: .continuous).strokeBorder(Color.white.opacity(0.28), lineWidth: 1.5))
                     .background {
@@ -452,13 +452,21 @@ struct DetailView: View {
             Palette.background.ignoresSafeArea()
             PictureView(id: picture.id, maxPixel: 200)
                 .scaleEffect(1.7).blur(radius: 70).opacity(0.6).ignoresSafeArea()
-            VStack(spacing: 20) {
+            VStack(spacing: 18) {
+                HStack {
+                    Spacer()
+                    Button { dismiss() } label: {
+                        Image(systemName: "xmark").font(.headline).foregroundStyle(.white)
+                            .frame(width: 42, height: 42).glass(21)
+                    }
+                }
+                // The picture takes whatever height is left, so the buttons are never pushed off the screen.
                 PictureView(id: picture.id, maxPixel: 1200)
                     .aspectRatio(phoneRatio, contentMode: .fit)
-                    .clipShape(RoundedRectangle(cornerRadius: 40, style: .continuous))
-                    .overlay(RoundedRectangle(cornerRadius: 40, style: .continuous).strokeBorder(Color.white.opacity(0.28), lineWidth: 1.5))
+                    .clipShape(RoundedRectangle(cornerRadius: 36, style: .continuous))
+                    .overlay(RoundedRectangle(cornerRadius: 36, style: .continuous).strokeBorder(Color.white.opacity(0.28), lineWidth: 1.5))
                     .shadow(color: .black.opacity(0.5), radius: 24, y: 12)
-                    .padding(.top, 28)
+                    .frame(maxWidth: .infinity, maxHeight: .infinity)
                 HStack(spacing: 12) {
                     Button {
                         UIImpactFeedbackGenerator(style: .medium).impactOccurred()
@@ -476,12 +484,12 @@ struct DetailView: View {
                     }
                     .buttonStyle(GlassButton())
                 }
-                Button("Close") { dismiss() }.font(.footnote).foregroundStyle(.white.opacity(0.6))
             }
-            .padding(.horizontal, 24).padding(.bottom, 16)
+            .padding(.horizontal, 24).padding(.top, 20).padding(.bottom, 24)
         }
         .presentationDetents([.large])
-        .presentationBackground(.clear)
+        .presentationDragIndicator(.visible)
+        .presentationCornerRadius(36)
     }
 }
 
