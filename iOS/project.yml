@@ -19,7 +19,7 @@ targets:
     platform: iOS
     sources:
       - path: DriftwallPhone
-      - path: ../Sources/Driftwall/SyncFormat.swift
+      - path: ../Sources/Driftwall/PhoneProtocol.swift
         group: Shared
     info:
       path: DriftwallPhone/Info.plist
@@ -29,7 +29,9 @@ targets:
         CFBundleVersion: $(CURRENT_PROJECT_VERSION)
         UILaunchScreen: {}
         UISupportedInterfaceOrientations: [UIInterfaceOrientationPortrait]
-        LSSupportsOpeningDocumentsInPlace: false
+        NSCameraUsageDescription: Driftwall uses the camera only to scan the code shown on your Mac.
+        NSLocalNetworkUsageDescription: Driftwall talks to your Mac to get wallpapers, over Wi-Fi or when it is nearby.
+        NSBonjourServices: [_driftwallphone._tcp]
         LSApplicationQueriesSchemes: [shortcuts]
     settings:
       base:

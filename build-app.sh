@@ -36,7 +36,7 @@ cat > "$APP/Contents/Info.plist" <<PLIST
     <key>LSUIElement</key><true/>
     <key>NSHighResolutionCapable</key><true/>
     <key>NSLocalNetworkUsageDescription</key><string>Driftwall finds your other Macs on this network so you can send them wallpapers.</string>
-    <key>NSBonjourServices</key><array><string>_driftwall._tcp</string></array>
+    <key>NSBonjourServices</key><array><string>_driftwall._tcp</string><string>_driftwallphone._tcp</string></array>
 </dict>
 </plist>
 PLIST

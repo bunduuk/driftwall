@@ -68,4 +68,4 @@ AI pictures are subject to the terms of the service that made them: [Pollination
 
 ## iPhone
 
-A first iPhone app is in [`iOS/`](iOS/README.md). It shows your Mac's wallpapers cut to fit the phone and keeps the same wallpaper on both, using Shortcuts to set it (iPhone apps cannot set the wallpaper themselves). Turn on **Devices, Sync with iPhone** on the Mac, then build the app with Xcode as described there.
+The iPhone app is in [`iOS/`](iOS/README.md). On the Mac press **Devices, Add iPhone** and scan the code with the app. It then gets wallpapers cut to that phone's screen, stored on the phone, straight from the Mac (Wi-Fi or nearby, encrypted, no iCloud). Shortcuts sets the wallpaper, because iPhone apps cannot.

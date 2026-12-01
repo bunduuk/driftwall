@@ -1,92 +1,124 @@
 import SwiftUI
-import ImageIO
+import UIKit
 
+/// What the screens show: the pictures stored on this phone and the link to the Mac.
 @MainActor
 final class PhoneLibrary: ObservableObject {
-    @Published var isSetUp = SyncFolder.isChosen
-    @Published private(set) var pictures: [PhonePicture] = []
-    @Published private(set) var current: NowShowing?
+    @Published private(set) var state = Storage.state()
+    @Published private(set) var mac = Storage.mac
+    @Published private(set) var syncing = false
+    @Published private(set) var progress: (done: Int, total: Int)?
     @Published var message: String?
-    @Published private(set) var loading = false
+    @Published var phoneName = Storage.phoneName
 
-    func setFolder(_ url: URL) {
+    var isPaired: Bool { mac != nil && Storage.secret != nil }
+    var pictures: [StoredPicture] { state.pictures }
+    var current: StoredPicture? { state.pictures.first { $0.id == state.currentID } ?? state.pictures.first }
+
+    func reload() {
+        state = Storage.state()
+        mac = Storage.mac
+    }
+
+    /// Opened from the QR code scanner.
+    func pair(text: String, name: String) async -> Bool {
+        guard let code = PairingLink(text: text) else {
+            message = "That is not a Driftwall code. Scan the one shown on your Mac."
+            return false
+        }
+        let clean = name.trimmingCharacters(in: .whitespacesAndNewlines)
+        syncing = true
+        defer { syncing = false }
         do {
-            try SyncFolder.remember(url)
-            isSetUp = true
-            Task { await reload() }
+            try await MacLink.pair(code, phoneName: clean.isEmpty ? "My iPhone" : String(clean.prefix(40)))
+            phoneName = Storage.phoneName
+            reload()
+            await sync()
+            return true
         } catch {
-            message = "Could not keep access to that folder. \(error.localizedDescription)"
+            message = error.localizedDescription
+            return false
         }
     }
 
-    func forgetFolder() {
-        SyncFolder.forget()
-        isSetUp = false
-        pictures = []
-        current = nil
-    }
-
-    func reload() async {
-        guard isSetUp else { return }
-        loading = true
-        defer { loading = false }
+    func sync() async {
+        guard isPaired, !syncing || progress == nil else { return }
+        syncing = true
+        progress = nil
+        message = nil
+        defer { syncing = false; progress = nil; reload() }
         do {
-            let (index, now) = try await Task.detached(priority: .userInitiated) {
-                (try SyncFolder.index(), SyncFolder.now())
-            }.value
-            pictures = index.pictures
-            current = now
-            message = nil
+            try await MacLink.sync { [weak self] done, total in
+                Task { @MainActor in self?.progress = (done, total); self?.reload() }
+            }
         } catch {
             message = error.localizedDescription
         }
     }
 
-    /// Makes this the wallpaper on both: the Mac follows within a minute; the phone changes when the shortcut runs.
-    func use(_ picture: PhonePicture) {
-        do {
-            try SyncFolder.choose(picture.id)
-            current = NowShowing(id: picture.id, changedAt: Date(), by: "phone")
-            runShortcut()
-        } catch {
-            message = error.localizedDescription
-        }
+    func choose(_ picture: StoredPicture) {
+        Storage.update { $0.currentID = picture.id; $0.currentBy = "phone"; $0.currentAt = Date(); $0.pendingChoice = picture.id }
+        reload()
+        Task { await MacLink.choose(picture.id); reload() }
     }
 
-    /// Runs the person's "Driftwall" shortcut, so the phone changes straight away.
+    func toggleLike(_ picture: StoredPicture) {
+        let want = !picture.liked
+        Storage.update { state in
+            if let i = state.pictures.firstIndex(where: { $0.id == picture.id }) { state.pictures[i].liked = want }
+            state.pendingLikes[picture.id] = want
+        }
+        reload()
+        Task { await MacLink.like(picture.id, want); reload() }
+    }
+
+    func next() -> StoredPicture? {
+        let list = state.pictures
+        guard !list.isEmpty else { return nil }
+        let index = list.firstIndex { $0.id == state.currentID } ?? -1
+        return list[(index + 1) % list.count]
+    }
+
+    func setKeepCount(_ n: Int) {
+        Storage.keepCount = n
+        objectWillChange.send()
+    }
+
+    var keepCount: Int { Storage.keepCount }
+
+    func rename(_ name: String) {
+        let clean = name.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !clean.isEmpty else { return }
+        Storage.phoneName = String(clean.prefix(40))
+        phoneName = Storage.phoneName
+    }
+
+    func forgetMac() {
+        Storage.secret = nil
+        Storage.mac = nil
+        Storage.removeEverything()
+        Storage.update { $0 = StoredState() }
+        reload()
+    }
+
+    var storageText: String {
+        ByteCountFormatter.string(fromByteCount: Storage.bytesUsed, countStyle: .file)
+    }
+
+    /// Opens the Driftwall shortcut, which sets the wallpaper. iPhone apps cannot do that themselves.
     func runShortcut() {
-        guard let url = URL(string: "shortcuts://run-shortcut?name=Driftwall") else { return }
-        UIApplication.shared.open(url)
+        var parts = URLComponents(string: "shortcuts://run-shortcut")!
+        parts.queryItems = [URLQueryItem(name: "name", value: Config.shortcutName)]
+        if let url = parts.url { UIApplication.shared.open(url) }
     }
-}
 
-/// Small copies for the grid, made off the main thread and a few at a time.
-actor Thumbnails {
-    static let shared = Thumbnails()
-    private let cache = NSCache<NSString, UIImage>()
-    private var running = 0
-    private var waiting: [CheckedContinuation<Void, Never>] = []
-
-    init() { cache.totalCostLimit = 60_000_000 }
-
-    func image(for picture: PhonePicture, maxPixel: Int = 400) async -> UIImage? {
-        let key = "\(picture.file)#\(maxPixel)" as NSString
-        if let hit = cache.object(forKey: key) { return hit }
-        if running >= 3 { await withCheckedContinuation { waiting.append($0) } } else { running += 1 }
-        defer { if waiting.isEmpty { running -= 1 } else { waiting.removeFirst().resume() } }
-        let image = await Task.detached(priority: .utility) { () -> UIImage? in
-            guard let data = try? SyncFolder.imageData(picture),
-                  let source = CGImageSourceCreateWithData(data as CFData, nil) else { return nil }
-            let options: [CFString: Any] = [
-                kCGImageSourceCreateThumbnailFromImageAlways: true,
-                kCGImageSourceCreateThumbnailWithTransform: true,
-                kCGImageSourceShouldCacheImmediately: true,
-                kCGImageSourceThumbnailMaxPixelSize: maxPixel,
-            ]
-            guard let cg = CGImageSourceCreateThumbnailAtIndex(source, 0, options as CFDictionary) else { return nil }
-            return UIImage(cgImage: cg)
-        }.value
-        if let image { cache.setObject(image, forKey: key, cost: Int(image.size.width * image.size.height * 4)) }
-        return image
+    func installShortcut() {
+        if let url = URL(string: Config.shortcutInstallURL), !Config.shortcutInstallURL.isEmpty {
+            UIApplication.shared.open(url)
+        } else if let url = URL(string: "shortcuts://create-shortcut") {
+            UIApplication.shared.open(url)
+        }
     }
+
+    var hasInstallLink: Bool { !Config.shortcutInstallURL.isEmpty }
 }

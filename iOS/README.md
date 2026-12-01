@@ -2,9 +2,13 @@
 
 Your Mac's Driftwall wallpapers, cut to fit an iPhone, with the same wallpaper on both.
 
-- The Mac does the work: with **Devices, Sync with iPhone** turned on, it saves a phone-shaped copy of each wallpaper (cropped around the most eye-catching part) to `iCloud Drive/Driftwall Sync`, and notes which wallpaper is on screen.
-- Pick a wallpaper on the phone and the Mac switches to it within a minute. Change it on the Mac and the phone follows the next time its shortcut runs.
-- iPhone apps cannot set the wallpaper themselves. Driftwall adds a **Get Driftwall Wallpaper** action to Shortcuts, and Shortcuts' own **Set Wallpaper** action does the rest. The app has a step-by-step guide (menu, Set up automatic changes).
+- **Pairing:** on the Mac press **Devices, Add iPhone**, then scan the code with the app and press **Allow** on the Mac. The code works once and runs out after five minutes. After that the phone and Mac share a private key, so only that phone can connect.
+- **No iCloud:** the phone connects straight to the Mac over Wi-Fi, or directly when it is nearby (no shared network, no shared Apple ID). Everything is encrypted. Nothing is sent over the internet.
+- **Fits your phone:** the app tells the Mac its exact screen size, and the Mac cuts each picture to it, around the most eye-catching part.
+- **Stored on the phone:** pictures live in the app (not iCloud, not in backups). The number kept is set in Settings (20 to 150).
+- Pick a wallpaper on either device and the other follows the next time they meet. Hearts sync too.
+- iPhone apps cannot set the wallpaper themselves. Driftwall adds a **Get Driftwall Wallpaper** action to Shortcuts. Make a shortcut called "Driftwall" with that action followed by **Set Wallpaper**; **Set wallpaper** in the app then runs it. For automatic changes add an automation in Shortcuts that runs it (Apple does not let an app create one). To offer a one-tap install, share the shortcut (Share, Copy iCloud Link) and put the link in `Config.swift`.
+- Away from home the phone keeps working from the pictures it already has and catches up when it next reaches the Mac.
 
 ## Build and install (free Apple ID)
 

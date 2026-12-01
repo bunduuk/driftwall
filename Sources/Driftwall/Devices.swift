@@ -13,12 +13,11 @@ struct DevicesPage: View {
 
             thisMac
             displaysCard
-            PhoneSyncCard()
             nearbyCard
             householdCard
             sharedByYou
             sharedWithYou
-            otherDevices
+            PhonesCard()
         }
         .onReceive(NotificationCenter.default.publisher(for: NSApplication.didChangeScreenParametersNotification)) { _ in
             displays = Displays.all()
@@ -378,14 +377,6 @@ struct DevicesPage: View {
                     SharedRow(item: item)
                 }
             }
-        }
-    }
-
-    private var otherDevices: some View {
-        VStack(alignment: .leading, spacing: 12) {
-            SectionTitle(text: "iPhone and iPad")
-            EmptyState(icon: "iphone", title: "Coming with the iOS app",
-                       detail: "Each device will work on its own and share the same way.")
         }
     }
 }
