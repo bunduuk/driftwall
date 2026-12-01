@@ -4,10 +4,17 @@ import SwiftUI
 struct DriftwallApp: App {
     @StateObject private var library = PhoneLibrary()
 
+    init() {
+        // Anything the pages do not cover shows this dark colour, not hard black.
+        UIWindow.appearance().backgroundColor = UIColor(red: 0.07, green: 0.05, blue: 0.05, alpha: 1)
+    }
+
     var body: some Scene {
         WindowGroup {
             ContentView()
                 .environmentObject(library)
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
+                .background(Palette.background.ignoresSafeArea())
                 .preferredColorScheme(.dark)
                 .tint(Palette.orange)
         }
