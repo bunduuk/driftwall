@@ -17,6 +17,34 @@ struct ContentView: View {
         // Behind everything: anything a page's own glow does not reach (the strip under the tab bar) shows this one.
         .background { Ambient() }
         .background { WindowTint() }
+        .overlay(alignment: .top) { SweepReport() }   // TEMPORARY: names the view behind the strip
+    }
+}
+
+/// TEMPORARY: what the sweep below found and cleared, so the view that paints the strip has a name.
+final class SweepLog: ObservableObject {
+    static let shared = SweepLog()
+    @Published var lines: [String] = []
+    func add(_ line: String) {
+        guard !lines.contains(line) else { return }
+        lines.append(line)
+        print("[Driftwall sweep]", line)
+    }
+}
+
+struct SweepReport: View {
+    @ObservedObject private var log = SweepLog.shared
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 2) {
+            Text(log.lines.isEmpty ? "sweep: nothing cleared" : "sweep cleared:")
+            ForEach(log.lines, id: \.self) { Text($0) }
+        }
+        .font(.system(size: 9, weight: .bold, design: .monospaced))
+        .foregroundStyle(.yellow)
+        .padding(6).background(Color.black.opacity(0.75), in: RoundedRectangle(cornerRadius: 8))
+        .padding(.top, 50).padding(.horizontal, 6)
+        .allowsHitTesting(false)
     }
 }
 
@@ -56,6 +84,12 @@ struct WindowTint: UIViewRepresentable {
                 let f = sub.convert(sub.bounds, to: window)
                 if f.height > 4, f.maxY >= window.bounds.maxY - 1,
                    let c = sub.backgroundColor, isDarkOpaque(c) {
+                    var r: CGFloat = 0, g: CGFloat = 0, b: CGFloat = 0, a: CGFloat = 0
+                    c.getRed(&r, green: &g, blue: &b, alpha: &a)
+                    let parent = sub.superview.map { String(describing: type(of: $0)) } ?? "-"
+                    let grand = sub.superview?.superview.map { String(describing: type(of: $0)) } ?? "-"
+                    let line = "\(type(of: sub)) < \(parent) < \(grand)  y\(Int(f.minY))-\(Int(f.maxY))  rgba \(String(format: "%.2f %.2f %.2f %.2f", r, g, b, a))"
+                    DispatchQueue.main.async { SweepLog.shared.add(line) }
                     sub.backgroundColor = .clear
                 }
                 clear(sub, in: window)
