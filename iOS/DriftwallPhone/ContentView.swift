@@ -113,10 +113,12 @@ struct Ambient: View {
 }
 
 struct GlowButton: ButtonStyle {
+    var compact = false
+
     func makeBody(configuration: Configuration) -> some View {
         configuration.label
-            .font(.headline).foregroundStyle(.black)
-            .padding(.vertical, 16).frame(maxWidth: .infinity)
+            .font(compact ? .subheadline.weight(.semibold) : .headline).foregroundStyle(.black)
+            .padding(.vertical, compact ? 11 : 16).frame(maxWidth: .infinity)
             .background(LinearGradient(colors: [Palette.orange, Color(red: 1, green: 0.36, blue: 0.32)],
                                        startPoint: .leading, endPoint: .trailing), in: Capsule())
             .shadow(color: Palette.orange.opacity(0.5), radius: 18, y: 8)
@@ -126,10 +128,12 @@ struct GlowButton: ButtonStyle {
 }
 
 struct GlassButton: ButtonStyle {
+    var compact = false
+
     func makeBody(configuration: Configuration) -> some View {
         configuration.label
-            .font(.headline).foregroundStyle(.white)
-            .padding(.vertical, 16).padding(.horizontal, 22)
+            .font(compact ? .subheadline.weight(.semibold) : .headline).foregroundStyle(.white)
+            .padding(.vertical, compact ? 11 : 16).padding(.horizontal, compact ? 16 : 22)
             .glass(30)
             .scaleEffect(configuration.isPressed ? 0.95 : 1)
             .animation(.spring(response: 0.25), value: configuration.isPressed)
@@ -537,14 +541,14 @@ struct NowCard: View {
                     } label: {
                         Label(library.actionTitle, systemImage: library.target.icon)
                     }
-                    .buttonStyle(GlowButton())
+                    .buttonStyle(GlowButton(compact: true))
                     Button {
                         UIImpactFeedbackGenerator(style: .light).impactOccurred()
                         withAnimation(.easeInOut(duration: 0.4)) { library.showNext() }
                     } label: {
                         Label("Next", systemImage: "forward.fill")
                     }
-                    .buttonStyle(GlassButton())
+                    .buttonStyle(GlassButton(compact: true))
                 }
             } else {
                 RoundedRectangle(cornerRadius: 42, style: .continuous).fill(Color.white.opacity(0.06))
