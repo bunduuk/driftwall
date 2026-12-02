@@ -5,15 +5,44 @@ struct ContentView: View {
     @EnvironmentObject var library: PhoneLibrary
 
     var body: some View {
-        if library.isPaired {
-            MainTabs()
-        } else {
-            ZStack {
+        // One glow behind everything, drawn once, so no page can leave a gap at an edge.
+        ZStack {
+            Ambient()
+            if library.isPaired {
+                MainTabs()
+            } else {
                 OnboardingView()
             }
-        .background { Ambient() }
+            EdgeProbe()
         }
     }
+}
+
+/// TEMPORARY: marks the very top and bottom of the drawing area and prints the sizes,
+/// so a black strip can be traced to the right layer. Remove once the strip is fixed.
+struct EdgeProbe: View {
+    var body: some View {
+        let screen = UIScreen.main.bounds
+        let window = (UIApplication.shared.connectedScenes.first as? UIWindowScene)?.windows.first
+        ZStack {
+            VStack(spacing: 0) {
+                Color.cyan.frame(height: 4)
+                Spacer()
+                Color.magenta.frame(height: 6)
+            }
+            .ignoresSafeArea()
+            Text("screen \(Int(screen.width))x\(Int(screen.height))  window \(Int(window?.bounds.width ?? 0))x\(Int(window?.bounds.height ?? 0))  bottom inset \(Int(window?.safeAreaInsets.bottom ?? 0))")
+                .font(.system(size: 10, weight: .bold, design: .monospaced))
+                .padding(4).background(Color.black.opacity(0.7), in: Capsule())
+                .foregroundStyle(.yellow)
+                .frame(maxHeight: .infinity, alignment: .top).padding(.top, 60)
+        }
+        .allowsHitTesting(false)
+    }
+}
+
+private extension Color {
+    static let magenta = Color(red: 1, green: 0, blue: 1)
 }
 
 // MARK: - Look
@@ -28,8 +57,7 @@ extension View {
 }
 
 /// The wallpaper on show, blown up and blurred into a soft glow.
-/// Always use it as a page's background (`.background { Ambient() }`), so it reaches every screen edge
-/// without changing how big the page is.
+/// Drawn once, behind everything, in ContentView's root ZStack, so it reaches every screen edge.
 struct Ambient: View {
     @EnvironmentObject var library: PhoneLibrary
 
@@ -376,7 +404,6 @@ struct NowScreen: View {
             .scrollIndicators(.hidden)
             .refreshable { await library.sync() }
         }
-        .background { Ambient() }
     }
 }
 
@@ -449,8 +476,8 @@ struct LibraryScreen: View {
                 .scrollIndicators(.hidden)
                 .refreshable { await library.sync() }
             }
-        .background { Ambient() }
             .toolbar(.hidden, for: .navigationBar)
+            .containerBackground(.clear, for: .navigation)
             .navigationDestination(for: StoredPicture.self) { picture in
                 DetailView(picture: picture)
             }
@@ -591,7 +618,6 @@ struct DetailView: View {
             }
             .padding(.horizontal, 24).padding(.vertical, 12)
         }
-        .background { Ambient() }
         .toolbar(.hidden, for: .navigationBar)
     }
 }
@@ -754,7 +780,6 @@ struct SettingsView: View {
             .scrollIndicators(.hidden)
             .scrollDismissesKeyboard(.interactively)
         }
-        .background { Ambient() }
         .onAppear {
             name = library.phoneName
             storage = library.storageText
