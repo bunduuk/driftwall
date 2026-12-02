@@ -9,11 +9,13 @@ struct ContentView: View {
         // (as a ZStack sibling it did, which pushed the pages under the status bar and bar off the screen).
         Group {
             if library.isPaired {
-                MainTabs()   // each tab draws the glow itself, so the tab controller's backing never shows
+                MainTabs()   // each tab also draws the glow itself, so the tab controller's backing never shows
             } else {
-                OnboardingView().background { Ambient() }
+                OnboardingView()
             }
         }
+        // Behind everything: anything a page's own glow does not reach (the strip under the tab bar) shows this one.
+        .background { Ambient() }
     }
 }
 
@@ -50,6 +52,7 @@ struct Ambient: View {
                 .offset(x: -120, y: 260)
             LinearGradient(colors: [.black.opacity(0.30), .black.opacity(0.72)], startPoint: .top, endPoint: .bottom)
         }
+        .clipped()   // the blown-up picture must not paint outside the glow's own frame, without the gradient on top
         .ignoresSafeArea()
         .animation(.easeInOut(duration: 0.9), value: library.current?.id)
     }
