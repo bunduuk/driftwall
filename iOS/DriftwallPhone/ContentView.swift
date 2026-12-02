@@ -30,6 +30,8 @@ final class SweepLog: ObservableObject {
 
     @Published var lines: [String] = []
     @Published var off: Set<String> = []
+    /// The sweep starts switched off, so the strip shows (or not) with nothing hiding it.
+    @Published var running = false
     var originals: [String: [Original]] = [:]
 
     func add(_ line: String) {
@@ -40,6 +42,14 @@ final class SweepLog: ObservableObject {
 
     func remember(_ view: UIView, _ colour: UIColor, for line: String) {
         originals[line, default: []].append(Original(view: view, colour: colour))
+    }
+
+    func setRunning(_ on: Bool) {
+        running = on
+        if !on {
+            for list in originals.values { for o in list { o.view?.backgroundColor = o.colour } }
+            originals = [:]
+        }
     }
 
     func toggle(_ line: String) {
@@ -58,7 +68,12 @@ struct SweepReport: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 4) {
-            Text(log.lines.isEmpty ? "sweep: nothing cleared" : "tap a line to put that view back:")
+            Button { log.setRunning(!log.running) } label: {
+                Text(log.running ? "sweep is ON (tap to switch off)" : "sweep is OFF (tap to switch on)")
+                    .foregroundStyle(log.running ? Color.green : .red)
+            }
+            .buttonStyle(.plain)
+            if !log.lines.isEmpty { Text("lines it clears when on (tap to exclude one):") }
             ForEach(Array(log.lines.enumerated()), id: \.offset) { index, line in
                 Button { log.toggle(line) } label: {
                     Text("\(index + 1). \(line)")
@@ -103,6 +118,7 @@ struct WindowTint: UIViewRepresentable {
         func sweep() {
             guard let window else { return }
             window.backgroundColor = WindowTint.colour
+            guard SweepLog.shared.running else { return }
             clear(window, in: window)
         }
 
@@ -172,6 +188,7 @@ struct Ambient: View {
         }
         .clipped()   // the blown-up picture must not paint outside the glow's own frame, without the gradient on top
         .ignoresSafeArea()
+        .padding(.bottom, -80)   // TEST: reach past the page's layout rectangle, in case it ends a few points short
         .animation(.easeInOut(duration: 0.9), value: library.current?.id)
     }
 }
