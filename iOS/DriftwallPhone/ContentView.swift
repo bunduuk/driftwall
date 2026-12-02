@@ -9,12 +9,11 @@ struct ContentView: View {
         // (as a ZStack sibling it did, which pushed the pages under the status bar and bar off the screen).
         Group {
             if library.isPaired {
-                MainTabs()
+                MainTabs()   // each tab draws the glow itself, so the tab controller's backing never shows
             } else {
-                OnboardingView()
+                OnboardingView().background { Ambient() }
             }
         }
-        .background { Ambient() }
         .overlay { EdgeProbe() }
     }
 }
@@ -58,7 +57,7 @@ extension View {
 }
 
 /// The wallpaper on show, blown up and blurred into a soft glow.
-/// Drawn once, behind everything, in ContentView's root ZStack, so it reaches every screen edge.
+/// Use it as a page's `.background { Ambient() }`, never as a ZStack sibling: its picture would stretch the layout.
 struct Ambient: View {
     @EnvironmentObject var library: PhoneLibrary
 
@@ -289,39 +288,6 @@ enum AppTab: String, CaseIterable, Identifiable {
     }
 }
 
-/// Our own floating tab bar. The system one keeps a black strip under it that the glow cannot paint over.
-struct FloatingBar: View {
-    @Binding var tab: AppTab
-    @Namespace private var slide
-
-    var body: some View {
-        HStack(spacing: 0) {
-            ForEach(AppTab.allCases) { item in
-                let on = tab == item
-                Button {
-                    UISelectionFeedbackGenerator().selectionChanged()
-                    withAnimation(.spring(response: 0.35, dampingFraction: 0.8)) { tab = item }
-                } label: {
-                    VStack(spacing: 3) {
-                        Image(systemName: item.icon).font(.system(size: 20, weight: .semibold))
-                        Text(item.title).font(.caption2.weight(.semibold))
-                    }
-                    .frame(maxWidth: .infinity).padding(.vertical, 10)
-                    .foregroundStyle(on ? Palette.orange : Color.white.opacity(0.7))
-                    .background {
-                        if on { Capsule().fill(Color.white.opacity(0.12)).matchedGeometryEffect(id: "tab", in: slide) }
-                    }
-                }
-                .buttonStyle(.plain)
-            }
-        }
-        .padding(6)
-        .glass(34)
-        .padding(.horizontal, 28)
-        .padding(.bottom, 4)
-    }
-}
-
 struct MainTabs: View {
     @EnvironmentObject var library: PhoneLibrary
     @Environment(\.scenePhase) private var phase
@@ -330,19 +296,25 @@ struct MainTabs: View {
     @State private var libraryPath: [StoredPicture] = []
 
     var body: some View {
-        Group {
-            switch tab {
-            case .now: NowScreen()
-            case .library: LibraryScreen(path: $libraryPath)
-            case .settings: SettingsView()
-            }
+        // The system tab bar. Each tab draws the glow as its own background and the bar's appearance
+        // is set in DriftwallApp, so nothing black shows under it.
+        TabView(selection: $tab) {
+            NowScreen()
+                .background { Ambient() }
+                .tabItem { Label(AppTab.now.title, systemImage: AppTab.now.icon) }
+                .tag(AppTab.now)
+            LibraryScreen(path: $libraryPath)
+                .background { Ambient() }
+                // The picture page needs the room for its own buttons.
+                .toolbar(libraryPath.isEmpty ? .visible : .hidden, for: .tabBar)
+                .tabItem { Label(AppTab.library.title, systemImage: AppTab.library.icon) }
+                .tag(AppTab.library)
+            SettingsView()
+                .background { Ambient() }
+                .tabItem { Label(AppTab.settings.title, systemImage: AppTab.settings.icon) }
+                .tag(AppTab.settings)
         }
-        .safeAreaInset(edge: .bottom, spacing: 0) {
-            // The picture page needs the room for its own buttons.
-            if tab != .library || libraryPath.isEmpty {
-                FloatingBar(tab: $tab)
-            }
-        }
+        .tint(Palette.orange)
         .onAppear { auto() }
         .onChange(of: phase) { _, new in if new == .active { auto() } }
     }
