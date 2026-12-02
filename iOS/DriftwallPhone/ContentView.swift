@@ -477,7 +477,6 @@ struct LibraryScreen: View {
                 .refreshable { await library.sync() }
             }
             .toolbar(.hidden, for: .navigationBar)
-            .containerBackground(.clear, for: .navigation)
             .navigationDestination(for: StoredPicture.self) { picture in
                 DetailView(picture: picture)
             }
