@@ -59,6 +59,22 @@ final class PhoneLibrary: ObservableObject {
 
     @Published var target = Storage.target
 
+    /// A picture shown on the Now page that has not been set yet (the person pressed Next).
+    @Published var previewID: String?
+
+    /// What the Now page shows: the preview if there is one, otherwise the picture in use.
+    var shown: StoredPicture? {
+        previewID.flatMap { id in state.pictures.first { $0.id == id } } ?? current
+    }
+
+    /// Moves the Now page on to the next picture without setting it anywhere.
+    func showNext() {
+        let list = state.pictures
+        guard !list.isEmpty else { return }
+        let index = list.firstIndex { $0.id == shown?.id } ?? -1
+        previewID = list[(index + 1) % list.count].id
+    }
+
     func setTarget(_ new: WallpaperTarget) {
         target = new
         Storage.target = new
@@ -76,6 +92,7 @@ final class PhoneLibrary: ObservableObject {
             }
             if t.setsPhone { state.pendingApply = picture.id }
         }
+        previewID = nil
         reload()
         if t.pushesToMac { Task { await MacLink.push(); reload() } }
         if t.setsPhone { runShortcut() }

@@ -506,14 +506,15 @@ struct NowCard: View {
     @EnvironmentObject var library: PhoneLibrary
 
     private var caption: String {
+        if let shown = library.shown, shown.id != library.current?.id { return "Next up, not set yet" }
         let who = library.state.currentBy == "phone" ? "this phone" : (library.mac?.name ?? "your Mac")
         return "Chosen on \(who)"
     }
 
     var body: some View {
         VStack(spacing: 18) {
-            if let current = library.current {
-                PictureView(id: current.id, maxPixel: 900)
+            if let shown = library.shown {
+                PictureView(id: shown.id, maxPixel: 900)
                     .frame(maxWidth: .infinity)
                     .frame(height: 420)
                     .clipShape(RoundedRectangle(cornerRadius: 42, style: .continuous))
@@ -522,19 +523,26 @@ struct NowCard: View {
                         RoundedRectangle(cornerRadius: 42, style: .continuous)
                             .fill(Palette.orange.opacity(0.5)).blur(radius: 38).scaleEffect(0.92).offset(y: 14)
                     }
-                    .id(current.id)
+                    .id(shown.id)
                     .transition(.opacity.combined(with: .scale(scale: 0.96)))
                 Text(caption)
                     .font(.caption.weight(.medium)).foregroundStyle(.white.opacity(0.75))
                     .padding(.horizontal, 14).padding(.vertical, 7).glass(20)
+                // Picking a place only selects it; the buttons below do the work.
+                TargetPicker()
                 HStack(spacing: 12) {
-                    // Tapping a place puts this picture there; the highlighted one is where the last one went.
-                    TargetPicker { UIImpactFeedbackGenerator(style: .medium).impactOccurred(); library.apply(current) }
+                    Button {
+                        UIImpactFeedbackGenerator(style: .medium).impactOccurred()
+                        library.apply(shown)
+                    } label: {
+                        Label(library.actionTitle, systemImage: library.target.icon)
+                    }
+                    .buttonStyle(GlowButton())
                     Button {
                         UIImpactFeedbackGenerator(style: .light).impactOccurred()
-                        if let next = library.next() { library.apply(next) }
+                        withAnimation(.easeInOut(duration: 0.4)) { library.showNext() }
                     } label: {
-                        Image(systemName: "forward.fill")
+                        Label("Next", systemImage: "forward.fill")
                     }
                     .buttonStyle(GlassButton())
                 }
@@ -544,7 +552,7 @@ struct NowCard: View {
             }
         }
         .frame(maxWidth: .infinity)
-        .animation(.easeInOut(duration: 0.5), value: library.current?.id)
+        .animation(.easeInOut(duration: 0.5), value: library.shown?.id)
     }
 }
 
