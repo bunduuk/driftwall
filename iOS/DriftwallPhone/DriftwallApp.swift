@@ -7,14 +7,6 @@ struct DriftwallApp: App {
     init() {
         // Anything the pages do not cover shows this dark colour, not hard black.
         UIWindow.appearance().backgroundColor = UIColor(red: 0.07, green: 0.05, blue: 0.05, alpha: 1)
-
-        // The system tab bar: frosted glass over the glow, the same whether or not a page is scrolled.
-        let bar = UITabBarAppearance()
-        bar.configureWithDefaultBackground()
-        bar.backgroundEffect = UIBlurEffect(style: .systemUltraThinMaterialDark)
-        bar.backgroundColor = .clear
-        UITabBar.appearance().standardAppearance = bar
-        UITabBar.appearance().scrollEdgeAppearance = bar
     }
 
     var body: some Scene {

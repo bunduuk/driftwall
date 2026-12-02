@@ -14,35 +14,7 @@ struct ContentView: View {
                 OnboardingView().background { Ambient() }
             }
         }
-        .overlay { EdgeProbe() }
     }
-}
-
-/// TEMPORARY: marks the very top and bottom of the drawing area and prints the sizes,
-/// so a black strip can be traced to the right layer. Remove once the strip is fixed.
-struct EdgeProbe: View {
-    var body: some View {
-        let screen = UIScreen.main.bounds
-        let window = (UIApplication.shared.connectedScenes.first as? UIWindowScene)?.windows.first
-        ZStack {
-            VStack(spacing: 0) {
-                Color.cyan.frame(height: 4)
-                Spacer()
-                Color.magenta.frame(height: 6)
-            }
-            .ignoresSafeArea()
-            Text("screen \(Int(screen.width))x\(Int(screen.height))  window \(Int(window?.bounds.width ?? 0))x\(Int(window?.bounds.height ?? 0))  bottom inset \(Int(window?.safeAreaInsets.bottom ?? 0))")
-                .font(.system(size: 10, weight: .bold, design: .monospaced))
-                .padding(4).background(Color.black.opacity(0.7), in: Capsule())
-                .foregroundStyle(.yellow)
-                .frame(maxHeight: .infinity, alignment: .top).padding(.top, 60)
-        }
-        .allowsHitTesting(false)
-    }
-}
-
-private extension Color {
-    static let magenta = Color(red: 1, green: 0, blue: 1)
 }
 
 // MARK: - Look
@@ -296,8 +268,7 @@ struct MainTabs: View {
     @State private var libraryPath: [StoredPicture] = []
 
     var body: some View {
-        // The system tab bar. Each tab draws the glow as its own background and the bar's appearance
-        // is set in DriftwallApp, so nothing black shows under it.
+        // The system tab bar. Each tab draws the glow as its own background, so nothing black shows under it.
         TabView(selection: $tab) {
             NowScreen()
                 .background { Ambient() }
