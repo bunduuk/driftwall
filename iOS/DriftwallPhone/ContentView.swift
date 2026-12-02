@@ -16,6 +16,41 @@ struct ContentView: View {
         }
         // Behind everything: anything a page's own glow does not reach (the strip under the tab bar) shows this one.
         .background { Ambient() }
+        .background { WindowTint() }
+    }
+}
+
+/// The few points UIKit keeps for itself under the tab bar and the home indicator are painted by the window,
+/// the root controller and the tab controller, not by SwiftUI. Give them the glow's bottom colour, not black.
+struct WindowTint: UIViewRepresentable {
+    static let colour = UIColor(red: 0.035, green: 0.065, blue: 0.115, alpha: 1)
+
+    func makeUIView(context: Context) -> TintView { TintView() }
+    func updateUIView(_ view: TintView, context: Context) { view.paint() }
+
+    final class TintView: UIView {
+        override init(frame: CGRect) { super.init(frame: frame); isUserInteractionEnabled = false }
+        required init?(coder: NSCoder) { fatalError() }
+
+        override func didMoveToWindow() {
+            super.didMoveToWindow()
+            paint()
+            // Controllers appear a moment after the first layout, so paint again once they are there.
+            DispatchQueue.main.async { [weak self] in self?.paint() }
+        }
+
+        func paint() {
+            guard let window else { return }
+            window.backgroundColor = WindowTint.colour
+            if let root = window.rootViewController { paint(root) }
+        }
+
+        private func paint(_ vc: UIViewController) {
+            if vc === window?.rootViewController || vc is UITabBarController {
+                vc.view.backgroundColor = WindowTint.colour
+            }
+            vc.children.forEach { paint($0) }
+        }
     }
 }
 
