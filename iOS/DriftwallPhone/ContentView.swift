@@ -5,16 +5,17 @@ struct ContentView: View {
     @EnvironmentObject var library: PhoneLibrary
 
     var body: some View {
-        // One glow behind everything, drawn once, so no page can leave a gap at an edge.
-        ZStack {
-            Ambient()
+        // The glow is the root's background: it never changes the size of the pages
+        // (as a ZStack sibling it did, which pushed the pages under the status bar and bar off the screen).
+        Group {
             if library.isPaired {
                 MainTabs()
             } else {
                 OnboardingView()
             }
-            EdgeProbe()
         }
+        .background { Ambient() }
+        .overlay { EdgeProbe() }
     }
 }
 
