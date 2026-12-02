@@ -22,13 +22,34 @@ struct ContentView: View {
 }
 
 /// TEMPORARY: what the sweep below found and cleared, so the view that paints the strip has a name.
+/// Tapping a line in the yellow box puts that view back (strikethrough) so you can see which one matters.
 final class SweepLog: ObservableObject {
     static let shared = SweepLog()
+
+    struct Original { weak var view: UIView?; let colour: UIColor }
+
     @Published var lines: [String] = []
+    @Published var off: Set<String> = []
+    var originals: [String: [Original]] = [:]
+
     func add(_ line: String) {
         guard !lines.contains(line) else { return }
         lines.append(line)
         print("[Driftwall sweep]", line)
+    }
+
+    func remember(_ view: UIView, _ colour: UIColor, for line: String) {
+        originals[line, default: []].append(Original(view: view, colour: colour))
+    }
+
+    func toggle(_ line: String) {
+        if off.contains(line) {
+            off.remove(line)
+        } else {
+            off.insert(line)
+            for o in originals[line] ?? [] { o.view?.backgroundColor = o.colour }   // put it back
+            originals[line] = []
+        }
     }
 }
 
@@ -36,15 +57,22 @@ struct SweepReport: View {
     @ObservedObject private var log = SweepLog.shared
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 2) {
-            Text(log.lines.isEmpty ? "sweep: nothing cleared" : "sweep cleared:")
-            ForEach(log.lines, id: \.self) { Text($0) }
+        VStack(alignment: .leading, spacing: 4) {
+            Text(log.lines.isEmpty ? "sweep: nothing cleared" : "tap a line to put that view back:")
+            ForEach(Array(log.lines.enumerated()), id: \.offset) { index, line in
+                Button { log.toggle(line) } label: {
+                    Text("\(index + 1). \(line)")
+                        .strikethrough(log.off.contains(line))
+                        .foregroundStyle(log.off.contains(line) ? Color.red : .yellow)
+                        .multilineTextAlignment(.leading)
+                }
+                .buttonStyle(.plain)
+            }
         }
         .font(.system(size: 9, weight: .bold, design: .monospaced))
         .foregroundStyle(.yellow)
-        .padding(6).background(Color.black.opacity(0.75), in: RoundedRectangle(cornerRadius: 8))
+        .padding(6).background(Color.black.opacity(0.8), in: RoundedRectangle(cornerRadius: 8))
         .padding(.top, 50).padding(.horizontal, 6)
-        .allowsHitTesting(false)
     }
 }
 
@@ -55,7 +83,7 @@ struct WindowTint: UIViewRepresentable {
     static let colour = UIColor(red: 0.035, green: 0.065, blue: 0.115, alpha: 1)
 
     func makeUIView(context: Context) -> TintView { TintView() }
-    func updateUIView(_ view: TintView, context: Context) { view.sweep() }
+    func updateUIView(_ view: TintView, context: Context) { DispatchQueue.main.async { view.sweep() } }
 
     final class TintView: UIView {
         private var timer: Timer?
@@ -89,7 +117,9 @@ struct WindowTint: UIViewRepresentable {
                     let parent = sub.superview.map { String(describing: type(of: $0)) } ?? "-"
                     let grand = sub.superview?.superview.map { String(describing: type(of: $0)) } ?? "-"
                     let line = "\(type(of: sub)) < \(parent) < \(grand)  y\(Int(f.minY))-\(Int(f.maxY))  rgba \(String(format: "%.2f %.2f %.2f %.2f", r, g, b, a))"
-                    DispatchQueue.main.async { SweepLog.shared.add(line) }
+                    SweepLog.shared.add(line)
+                    if SweepLog.shared.off.contains(line) { clear(sub, in: window); continue }
+                    SweepLog.shared.remember(sub, c, for: line)
                     sub.backgroundColor = .clear
                 }
                 clear(sub, in: window)
