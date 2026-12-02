@@ -509,13 +509,8 @@ struct NowCard: View {
                     .font(.caption.weight(.medium)).foregroundStyle(.white.opacity(0.75))
                     .padding(.horizontal, 14).padding(.vertical, 7).glass(20)
                 HStack(spacing: 12) {
-                    Button {
-                        UIImpactFeedbackGenerator(style: .medium).impactOccurred()
-                        library.apply(current)
-                    } label: {
-                        Label(library.actionTitle, systemImage: library.target.icon)
-                    }
-                    .buttonStyle(GlowButton())
+                    // Tapping a place puts this picture there; the highlighted one is where the last one went.
+                    TargetPicker { UIImpactFeedbackGenerator(style: .medium).impactOccurred(); library.apply(current) }
                     Button {
                         UIImpactFeedbackGenerator(style: .light).impactOccurred()
                         if let next = library.next() { library.apply(next) }
@@ -609,6 +604,8 @@ struct DetailView: View {
 struct TargetPicker: View {
     @EnvironmentObject var library: PhoneLibrary
     @Namespace private var slide
+    /// Called after a place is picked. Without it the picker only changes the setting.
+    var onPick: (() -> Void)? = nil
 
     var body: some View {
         HStack(spacing: 4) {
@@ -617,6 +614,7 @@ struct TargetPicker: View {
                 Button {
                     UISelectionFeedbackGenerator().selectionChanged()
                     withAnimation(.spring(response: 0.38, dampingFraction: 0.78)) { library.setTarget(option) }
+                    onPick?()
                 } label: {
                     HStack(spacing: 6) {
                         Image(systemName: option.icon)
@@ -689,11 +687,6 @@ struct SettingsView: View {
                         Spacer()
                     }
                     .padding(.top, 8)
-
-                    Panel(title: "Change wallpaper on", icon: "square.on.square") {
-                        TargetPicker()
-                        note("Phone sets this phone. Mac makes the Mac match. Both does both. This applies to the buttons and to the shortcut.")
-                    }
 
                     Panel(title: "This phone", icon: "iphone") {
                         TextField("Name", text: $name)
