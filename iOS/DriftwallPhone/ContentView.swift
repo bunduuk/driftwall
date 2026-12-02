@@ -20,36 +20,55 @@ struct ContentView: View {
     }
 }
 
-/// The few points UIKit keeps for itself under the tab bar and the home indicator are painted by the window,
-/// the root controller and the tab controller, not by SwiftUI. Give them the glow's bottom colour, not black.
+/// UIKit keeps a few points of its own under the tab bar and behind the navigation stack, painted opaque black,
+/// and SwiftUI backgrounds cannot cover them. Find any such near-black opaque view and make it see-through,
+/// so the glow behind it shows; the window itself gets the glow's bottom colour.
 struct WindowTint: UIViewRepresentable {
     static let colour = UIColor(red: 0.035, green: 0.065, blue: 0.115, alpha: 1)
 
     func makeUIView(context: Context) -> TintView { TintView() }
-    func updateUIView(_ view: TintView, context: Context) { view.paint() }
+    func updateUIView(_ view: TintView, context: Context) { view.sweep() }
 
     final class TintView: UIView {
+        private var timer: Timer?
+
         override init(frame: CGRect) { super.init(frame: frame); isUserInteractionEnabled = false }
         required init?(coder: NSCoder) { fatalError() }
 
         override func didMoveToWindow() {
             super.didMoveToWindow()
-            paint()
-            // Controllers appear a moment after the first layout, so paint again once they are there.
-            DispatchQueue.main.async { [weak self] in self?.paint() }
+            timer?.invalidate()
+            guard window != nil else { return }
+            sweep()
+            // New screens (a picture opened, another tab) bring new UIKit views, so look again now and then.
+            timer = Timer.scheduledTimer(withTimeInterval: 0.4, repeats: true) { [weak self] _ in self?.sweep() }
         }
 
-        func paint() {
+        func sweep() {
             guard let window else { return }
             window.backgroundColor = WindowTint.colour
-            if let root = window.rootViewController { paint(root) }
+            clear(window, in: window)
         }
 
-        private func paint(_ vc: UIViewController) {
-            if vc === window?.rootViewController || vc is UITabBarController {
-                vc.view.backgroundColor = WindowTint.colour
+        private func clear(_ view: UIView, in window: UIWindow) {
+            for sub in view.subviews {
+                if sub is UILabel || sub is UIImageView || sub is UIControl || sub is UIVisualEffectView { continue }
+                let f = sub.convert(sub.bounds, to: window)
+                if f.height > 4, f.maxY >= window.bounds.maxY - 1,
+                   let c = sub.backgroundColor, isDarkOpaque(c) {
+                    sub.backgroundColor = .clear
+                }
+                clear(sub, in: window)
             }
-            vc.children.forEach { paint($0) }
+        }
+
+        private func isDarkOpaque(_ colour: UIColor) -> Bool {
+            var r: CGFloat = 0, g: CGFloat = 0, b: CGFloat = 0, a: CGFloat = 0
+            guard colour.getRed(&r, green: &g, blue: &b, alpha: &a) else {
+                var w: CGFloat = 0
+                return colour.getWhite(&w, alpha: &a) && a > 0.5 && w < 0.12
+            }
+            return a > 0.5 && max(r, g, b) < 0.12
         }
     }
 }
@@ -313,7 +332,6 @@ struct MainTabs: View {
                 .tabItem { Label(AppTab.now.title, systemImage: AppTab.now.icon) }
                 .tag(AppTab.now)
             LibraryScreen(path: $libraryPath)
-                .background { Ambient() }
                 // The picture page needs the room for its own buttons.
                 .toolbar(libraryPath.isEmpty ? .visible : .hidden, for: .tabBar)
                 .tabItem { Label(AppTab.library.title, systemImage: AppTab.library.icon) }
@@ -459,6 +477,7 @@ struct LibraryScreen: View {
                 .refreshable { await library.sync() }
             }
             .toolbar(.hidden, for: .navigationBar)
+            .background { Ambient() }   // inside the stack: the stack paints an opaque background of its own
             .navigationDestination(for: StoredPicture.self) { picture in
                 DetailView(picture: picture)
             }
@@ -594,6 +613,7 @@ struct DetailView: View {
             }
             .padding(.horizontal, 24).padding(.vertical, 12)
         }
+        .background { Ambient() }
         .toolbar(.hidden, for: .navigationBar)
     }
 }
