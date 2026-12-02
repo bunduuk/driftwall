@@ -17,83 +17,13 @@ struct ContentView: View {
         // Behind everything: anything a page's own glow does not reach (the strip under the tab bar) shows this one.
         .background { Ambient() }
         .background { WindowTint() }
-        .overlay(alignment: .top) { SweepReport() }   // TEMPORARY: names the view behind the strip
     }
 }
 
-/// TEMPORARY: what the sweep below found and cleared, so the view that paints the strip has a name.
-/// Tapping a line in the yellow box puts that view back (strikethrough) so you can see which one matters.
-final class SweepLog: ObservableObject {
-    static let shared = SweepLog()
-
-    struct Original { weak var view: UIView?; let colour: UIColor }
-
-    @Published var lines: [String] = []
-    @Published var off: Set<String> = []
-    /// The sweep starts switched off, so the strip shows (or not) with nothing hiding it.
-    @Published var running = false
-    var originals: [String: [Original]] = [:]
-
-    func add(_ line: String) {
-        guard !lines.contains(line) else { return }
-        lines.append(line)
-        print("[Driftwall sweep]", line)
-    }
-
-    func remember(_ view: UIView, _ colour: UIColor, for line: String) {
-        originals[line, default: []].append(Original(view: view, colour: colour))
-    }
-
-    func setRunning(_ on: Bool) {
-        running = on
-        if !on {
-            for list in originals.values { for o in list { o.view?.backgroundColor = o.colour } }
-            originals = [:]
-        }
-    }
-
-    func toggle(_ line: String) {
-        if off.contains(line) {
-            off.remove(line)
-        } else {
-            off.insert(line)
-            for o in originals[line] ?? [] { o.view?.backgroundColor = o.colour }   // put it back
-            originals[line] = []
-        }
-    }
-}
-
-struct SweepReport: View {
-    @ObservedObject private var log = SweepLog.shared
-
-    var body: some View {
-        VStack(alignment: .leading, spacing: 4) {
-            Button { log.setRunning(!log.running) } label: {
-                Text(log.running ? "sweep is ON (tap to switch off)" : "sweep is OFF (tap to switch on)")
-                    .foregroundStyle(log.running ? Color.green : .red)
-            }
-            .buttonStyle(.plain)
-            if !log.lines.isEmpty { Text("lines it clears when on (tap to exclude one):") }
-            ForEach(Array(log.lines.enumerated()), id: \.offset) { index, line in
-                Button { log.toggle(line) } label: {
-                    Text("\(index + 1). \(line)")
-                        .strikethrough(log.off.contains(line))
-                        .foregroundStyle(log.off.contains(line) ? Color.red : .yellow)
-                        .multilineTextAlignment(.leading)
-                }
-                .buttonStyle(.plain)
-            }
-        }
-        .font(.system(size: 9, weight: .bold, design: .monospaced))
-        .foregroundStyle(.yellow)
-        .padding(6).background(Color.black.opacity(0.8), in: RoundedRectangle(cornerRadius: 8))
-        .padding(.top, 50).padding(.horizontal, 6)
-    }
-}
-
-/// UIKit keeps a few points of its own under the tab bar and behind the navigation stack, painted opaque black,
-/// and SwiftUI backgrounds cannot cover them. Find any such near-black opaque view and make it see-through,
-/// so the glow behind it shows; the window itself gets the glow's bottom colour.
+/// The strip along the bottom of every screen is two of UIKit's own views painted opaque black, behind the
+/// pages: the tab controller's container (`UILayoutContainerView`) and each page's hosting view (the
+/// `HostingView` inside a `UIViewControllerWrapperView`). SwiftUI backgrounds cannot cover them, and the
+/// system repaints them, so they are made see-through again every so often. The glow behind then shows.
 struct WindowTint: UIViewRepresentable {
     static let colour = UIColor(red: 0.035, green: 0.065, blue: 0.115, alpha: 1)
 
@@ -111,35 +41,31 @@ struct WindowTint: UIViewRepresentable {
             timer?.invalidate()
             guard window != nil else { return }
             sweep()
-            // New screens (a picture opened, another tab) bring new UIKit views, so look again now and then.
+            // A tab or a picture opened later brings new UIKit views, so look again now and then.
             timer = Timer.scheduledTimer(withTimeInterval: 0.4, repeats: true) { [weak self] _ in self?.sweep() }
         }
 
         func sweep() {
             guard let window else { return }
             window.backgroundColor = WindowTint.colour
-            guard SweepLog.shared.running else { return }
             clear(window, in: window)
         }
 
         private func clear(_ view: UIView, in window: UIWindow) {
             for sub in view.subviews {
                 if sub is UILabel || sub is UIImageView || sub is UIControl || sub is UIVisualEffectView { continue }
-                let f = sub.convert(sub.bounds, to: window)
-                if f.height > 4, f.maxY >= window.bounds.maxY - 1,
-                   let c = sub.backgroundColor, isDarkOpaque(c) {
-                    var r: CGFloat = 0, g: CGFloat = 0, b: CGFloat = 0, a: CGFloat = 0
-                    c.getRed(&r, green: &g, blue: &b, alpha: &a)
-                    let parent = sub.superview.map { String(describing: type(of: $0)) } ?? "-"
-                    let grand = sub.superview?.superview.map { String(describing: type(of: $0)) } ?? "-"
-                    let line = "\(type(of: sub)) < \(parent) < \(grand)  y\(Int(f.minY))-\(Int(f.maxY))  rgba \(String(format: "%.2f %.2f %.2f %.2f", r, g, b, a))"
-                    SweepLog.shared.add(line)
-                    if SweepLog.shared.off.contains(line) { clear(sub, in: window); continue }
-                    SweepLog.shared.remember(sub, c, for: line)
+                if isCulprit(sub, parent: view), let c = sub.backgroundColor, isDarkOpaque(c) {
                     sub.backgroundColor = .clear
                 }
                 clear(sub, in: window)
             }
+        }
+
+        private func isCulprit(_ view: UIView, parent: UIView) -> Bool {
+            let name = String(describing: type(of: view))
+            let parentName = String(describing: type(of: parent))
+            return name.contains("UILayoutContainerView")
+                || (name.contains("HostingView") && parentName.contains("UIViewControllerWrapperView"))
         }
 
         private func isDarkOpaque(_ colour: UIColor) -> Bool {
@@ -188,7 +114,6 @@ struct Ambient: View {
         }
         .clipped()   // the blown-up picture must not paint outside the glow's own frame, without the gradient on top
         .ignoresSafeArea()
-        .padding(.bottom, -80)   // TEST: reach past the page's layout rectangle, in case it ends a few points short
         .animation(.easeInOut(duration: 0.9), value: library.current?.id)
     }
 }
