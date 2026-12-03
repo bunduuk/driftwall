@@ -5,17 +5,15 @@ struct ContentView: View {
     @EnvironmentObject var library: PhoneLibrary
 
     var body: some View {
-        // The glow is the root's background: it never changes the size of the pages
-        // (as a ZStack sibling it did, which pushed the pages under the status bar and bar off the screen).
         Group {
             if library.isPaired {
-                MainTabs()   // the glow behind it (below) shows through the pages
+                MainTabs()   // the plain background behind it (below) shows through the pages
             } else {
                 OnboardingView()
             }
         }
-        // Behind everything: anything a page's own glow does not reach (the strip under the tab bar) shows this one.
-        .background { Ambient() }
+        // One plain background behind everything. No glow.
+        .background { Palette.background.ignoresSafeArea() }
         .background { WindowTint() }
     }
 }
@@ -25,10 +23,10 @@ struct ContentView: View {
 /// The strip along the bottom of every screen is two of UIKit's own views painted opaque black, behind the
 /// pages: the tab controller's container (`UILayoutContainerView`) and each page's hosting view (the
 /// `HostingView` inside a `UIViewControllerWrapperView`). SwiftUI backgrounds cannot cover them and the
-/// system repaints them, so they are made see-through again every so often and the glow behind shows.
+/// system repaints them, so they are made see-through again every so often and the background behind shows.
 /// The walk stops at each page's hosting view and at scroll views, so it stays cheap.
 struct WindowTint: UIViewRepresentable {
-    static let colour = UIColor(red: 0.035, green: 0.065, blue: 0.115, alpha: 1)
+    static let colour = UIColor(red: 0.08, green: 0.06, blue: 0.05, alpha: 1)   // the bottom of Palette.background
 
     func makeUIView(context: Context) -> TintView { TintView() }
     func updateUIView(_ view: TintView, context: Context) {}
@@ -86,34 +84,6 @@ extension View {
         self
             .background(.ultraThinMaterial, in: RoundedRectangle(cornerRadius: radius, style: .continuous))
             .overlay(RoundedRectangle(cornerRadius: radius, style: .continuous).strokeBorder(Color.white.opacity(0.14), lineWidth: 1))
-    }
-}
-
-/// The wallpaper on show, blown up and blurred into a soft glow.
-/// Drawn once, as the background of the whole app (see ContentView). Never as a ZStack sibling: its picture would stretch the layout.
-struct Ambient: View {
-    @EnvironmentObject var library: PhoneLibrary
-
-    var body: some View {
-        ZStack {
-            Palette.background
-            if let id = library.current?.id, library.isPaired {
-                PictureView(id: id, maxPixel: 120)
-                    .scaleEffect(1.7)
-                    .blur(radius: 60)
-                    .opacity(0.6)
-                    .id(id)
-                    .transition(.opacity)
-            }
-            Circle().fill(Palette.orange.opacity(0.2)).frame(width: 300, height: 300).blur(radius: 80)
-                .offset(x: 110, y: -230)
-            Circle().fill(Palette.teal.opacity(0.4)).frame(width: 340, height: 340).blur(radius: 90)
-                .offset(x: -120, y: 260)
-            LinearGradient(colors: [.black.opacity(0.30), .black.opacity(0.72)], startPoint: .top, endPoint: .bottom)
-        }
-        .clipped()   // the blown-up picture must not paint outside the glow's own frame, without the gradient on top
-        .ignoresSafeArea()
-        .animation(.easeInOut(duration: 0.9), value: library.current?.id)
     }
 }
 
@@ -334,7 +304,7 @@ struct MainTabs: View {
     @State private var libraryPath: [StoredPicture] = []
 
     var body: some View {
-        // The system tab bar. The glow comes from the root behind it (see ContentView): a glow drawn per page left a strip at the bottom.
+        // The system tab bar. The background comes from the root behind it (see ContentView).
         TabView(selection: $tab) {
             NowScreen()
                 .tabItem { Label(AppTab.now.title, systemImage: AppTab.now.icon) }
