@@ -11,42 +11,40 @@ struct LibraryView: View {
     private let columns = Array(repeating: GridItem(.flexible(), spacing: 10), count: 3)
 
     var body: some View {
-        NavigationStack {
-            ScrollView {
-                VStack(alignment: .leading, spacing: 14) {
-                    Text("\(library.pictures.count) on this phone" + (heartsOnly ? " · \(shown.count) hearted" : ""))
-                        .font(.subheadline)
-                        .foregroundStyle(.secondary)
-                        .padding(.leading, 4)
+        ScrollView {
+            VStack(alignment: .leading, spacing: 14) {
+                Text("\(library.pictures.count) on this phone" + (heartsOnly ? " · \(shown.count) hearted" : ""))
+                    .font(.subheadline)
+                    .foregroundStyle(.secondary)
+                    .padding(.leading, 4)
 
-                    if shown.isEmpty {
-                        ContentUnavailableView(heartsOnly ? "No hearts yet" : "No wallpapers yet",
-                                               systemImage: heartsOnly ? "heart" : "photo")
-                            .padding(.top, 40)
-                    } else {
-                        LazyVGrid(columns: columns, spacing: 10) {
-                            ForEach(shown) { picture in
-                                NavigationLink(value: picture) { Cell(picture: picture) }
-                                    .buttonStyle(.plain)
-                            }
+                if shown.isEmpty {
+                    ContentUnavailableView(heartsOnly ? "No hearts yet" : "No wallpapers yet",
+                                           systemImage: heartsOnly ? "heart" : "photo")
+                        .padding(.top, 40)
+                } else {
+                    LazyVGrid(columns: columns, spacing: 10) {
+                        ForEach(shown) { picture in
+                            NavigationLink(value: picture) { Cell(picture: picture) }
+                                .buttonStyle(.plain)
                         }
                     }
                 }
-                .padding(.horizontal, 20)
-                .padding(.bottom, 24)
             }
-            .refreshable { await library.sync() }
-            .navigationTitle("Library")
-            .toolbar {
-                Button {
-                    heartsOnly.toggle()
-                } label: {
-                    Image(systemName: heartsOnly ? "heart.fill" : "heart")
-                        .foregroundStyle(Color.driftwall)
-                }
-            }
-            .navigationDestination(for: StoredPicture.self) { PictureView(picture: $0) }
+            .padding(.horizontal, 20)
+            .padding(.bottom, 24)
         }
+        .refreshable { await library.sync() }
+        .navigationTitle("Library")
+        .toolbar {
+            Button {
+                heartsOnly.toggle()
+            } label: {
+                Image(systemName: heartsOnly ? "heart.fill" : "heart")
+                    .foregroundStyle(Color.driftwall)
+            }
+        }
+        .navigationDestination(for: StoredPicture.self) { PictureView(picture: $0) }
     }
 
     private struct Cell: View {

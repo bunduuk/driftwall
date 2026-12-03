@@ -9,14 +9,7 @@ struct RootView: View {
     var body: some View {
         Group {
             if library.isPaired {
-                TabView {
-                    NowView()
-                        .tabItem { Label("Now", systemImage: "photo") }
-                    LibraryView()
-                        .tabItem { Label("Library", systemImage: "square.grid.2x2") }
-                    SettingsView()
-                        .tabItem { Label("Settings", systemImage: "gearshape") }
-                }
+                HomeView()
             } else {
                 PairView()
             }
@@ -189,10 +182,20 @@ struct ControlDock: View {
     @EnvironmentObject private var library: PhoneLibrary
     let picture: StoredPicture
     var showNext = false
+    /// On top of a full-screen picture the panel is see-through dark instead of a solid card.
+    var translucent = false
 
     private var liked: Bool { library.pictures.first { $0.id == picture.id }?.liked ?? picture.liked }
 
     var body: some View {
+        if translucent {
+            inner.padding(12).background(Color.black.opacity(0.6), in: RoundedRectangle(cornerRadius: 26, style: .continuous))
+        } else {
+            inner.card(padding: 12)
+        }
+    }
+
+    private var inner: some View {
         VStack(spacing: 10) {
             TargetPicker()
             HStack(spacing: 8) {
@@ -214,6 +217,5 @@ struct ControlDock: View {
                 .buttonStyle(SecondaryButton())
             }
         }
-        .card(padding: 12)
     }
 }

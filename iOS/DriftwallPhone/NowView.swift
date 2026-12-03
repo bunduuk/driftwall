@@ -1,7 +1,8 @@
 import SwiftUI
 
-/// One screen, no scrolling: the picture takes the room there is, the controls sit under it.
-struct NowView: View {
+/// The home screen: the chosen wallpaper fills the whole screen, with the controls on top of it.
+/// Library and Settings open from the two round buttons at the top.
+struct HomeView: View {
     @EnvironmentObject private var library: PhoneLibrary
 
     private var caption: String {
@@ -12,39 +13,77 @@ struct NowView: View {
 
     var body: some View {
         NavigationStack {
-            VStack(spacing: 12) {
+            ZStack {
+                Color.black.ignoresSafeArea()
+
                 if let shown = library.shown {
-                    WallpaperImage(id: shown.id, maxPixel: 1000)
-                        .aspectRatio(screenRatio, contentMode: .fit)
-                        .clipShape(RoundedRectangle(cornerRadius: 34, style: .continuous))
-                        .overlay(RoundedRectangle(cornerRadius: 34, style: .continuous)
-                            .strokeBorder(Color.white.opacity(0.18), lineWidth: 1))
-                        .frame(maxWidth: .infinity, maxHeight: .infinity)
+                    WallpaperImage(id: shown.id, maxPixel: 1600)
+                        .id(shown.id)
+                        .transition(.opacity)
+                        .ignoresSafeArea()
 
-                    HStack(spacing: 8) {
-                        Circle().fill(Color.driftwall).frame(width: 6, height: 6)
-                        Text(caption).font(.footnote).foregroundStyle(.secondary).lineLimit(1)
-                        Spacer(minLength: 8)
-                        SyncLine()
+                    // Darker at the top and bottom so the buttons and text stay readable on any picture.
+                    VStack(spacing: 0) {
+                        LinearGradient(colors: [.black.opacity(0.55), .clear], startPoint: .top, endPoint: .bottom)
+                            .frame(height: 150)
+                        Spacer()
+                        LinearGradient(colors: [.clear, .black.opacity(0.7)], startPoint: .top, endPoint: .bottom)
+                            .frame(height: 300)
                     }
-                    .padding(.horizontal, 6)
-
-                    if !library.shortcutAdded { ShortcutBanner() }
-
-                    ControlDock(picture: shown, showNext: true)
-                } else {
-                    Spacer()
-                    ContentUnavailableView("No wallpapers yet", systemImage: "photo",
-                                           description: Text("Open Settings and press Sync now."))
-                    SyncLine()
-                    Spacer()
+                    .ignoresSafeArea()
+                    .allowsHitTesting(false)
                 }
+
+                VStack(spacing: 12) {
+                    topBar
+                    Spacer()
+                    if let shown = library.shown {
+                        if !library.shortcutAdded { ShortcutBanner() }
+                        ControlDock(picture: shown, showNext: true, translucent: true)
+                    } else {
+                        ContentUnavailableView("No wallpapers yet", systemImage: "photo",
+                                               description: Text("Open Settings and press Sync now."))
+                        Spacer()
+                    }
+                }
+                .padding(.horizontal, 20)
+                .padding(.bottom, 8)
             }
-            .padding(.horizontal, 20)
-            .padding(.bottom, 8)
-            .navigationTitle("Driftwall")
-            .navigationBarTitleDisplayMode(.inline)
+            .animation(.easeInOut(duration: 0.35), value: library.shown?.id)
+            .toolbar(.hidden, for: .navigationBar)
         }
+    }
+
+    private var topBar: some View {
+        HStack(alignment: .top, spacing: 10) {
+            VStack(alignment: .leading, spacing: 3) {
+                HStack(spacing: 7) {
+                    Circle().fill(Color.driftwall).frame(width: 6, height: 6)
+                    Text(caption).font(.footnote.weight(.medium)).lineLimit(1)
+                }
+                SyncLine()
+            }
+            .foregroundStyle(.white)
+            .padding(.horizontal, 12).padding(.vertical, 8)
+            .background(Color.black.opacity(0.5), in: RoundedRectangle(cornerRadius: 16, style: .continuous))
+            .opacity(library.shown == nil ? 0 : 1)
+
+            Spacer(minLength: 0)
+
+            NavigationLink { LibraryView() } label: { RoundIcon(name: "square.grid.2x2") }
+            NavigationLink { SettingsView() } label: { RoundIcon(name: "gearshape") }
+        }
+    }
+}
+
+private struct RoundIcon: View {
+    let name: String
+    var body: some View {
+        Image(systemName: name)
+            .font(.system(size: 16, weight: .semibold))
+            .foregroundStyle(.white)
+            .frame(width: 42, height: 42)
+            .background(Color.black.opacity(0.5), in: Circle())
     }
 }
 
@@ -57,7 +96,7 @@ struct ShortcutBanner: View {
             Image(systemName: "wand.and.stars").foregroundStyle(Color.driftwall)
             Text("Add the shortcut to set wallpapers on this phone")
                 .font(.footnote)
-                .foregroundStyle(.secondary)
+                .foregroundStyle(.white.opacity(0.85))
                 .lineLimit(2)
             Spacer(minLength: 4)
             Button("Add") { library.installShortcut() }
@@ -65,8 +104,9 @@ struct ShortcutBanner: View {
                 .foregroundStyle(Color.driftwall)
             Button("Done") { library.markShortcutAdded(true) }
                 .font(.subheadline)
-                .foregroundStyle(.secondary)
+                .foregroundStyle(.white.opacity(0.7))
         }
-        .card(padding: 12)
+        .padding(12)
+        .background(Color.black.opacity(0.6), in: RoundedRectangle(cornerRadius: 20, style: .continuous))
     }
 }
