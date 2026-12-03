@@ -9,53 +9,62 @@ struct PairView: View {
 
     var body: some View {
         NavigationStack {
-            Form {
-                Section {
-                    VStack(alignment: .leading, spacing: 8) {
+            ScrollView {
+                VStack(alignment: .leading, spacing: 18) {
+                    VStack(alignment: .leading, spacing: 10) {
                         Image(systemName: "wind")
-                            .font(.largeTitle)
+                            .font(.system(size: 44, weight: .semibold))
                             .foregroundStyle(Color.driftwall)
                         Text("Your Mac's wallpapers, cut to fit this iPhone and kept on the phone.")
+                            .font(.title3)
                             .foregroundStyle(.secondary)
                     }
-                    .padding(.vertical, 4)
-                }
+                    .padding(.top, 8)
 
-                Section("Name this phone") {
-                    TextField("My iPhone", text: $name)
-                }
-
-                Section {
-                    Button {
-                        scanning = true
-                    } label: {
-                        Label("Scan the code on your Mac", systemImage: "qrcode.viewfinder")
+                    VStack(alignment: .leading, spacing: 10) {
+                        SectionLabel(text: "Name this phone")
+                        TextField("My iPhone", text: $name)
+                            .padding(14)
+                            .background(Color.card, in: RoundedRectangle(cornerRadius: 16, style: .continuous))
                     }
-                    .disabled(library.syncing)
-                } footer: {
-                    Text("On your Mac, open Driftwall, go to Devices and press Add iPhone.")
-                }
 
-                Section("Or paste the link") {
-                    TextField("driftwall://pair…", text: $link)
-                        .textInputAutocapitalization(.never)
-                        .autocorrectionDisabled()
-                    Button("Connect") { connect(link) }
-                        .disabled(link.isEmpty || library.syncing)
-                }
+                    VStack(alignment: .leading, spacing: 10) {
+                        Button {
+                            scanning = true
+                        } label: {
+                            Label("Scan the code on your Mac", systemImage: "qrcode.viewfinder")
+                        }
+                        .buttonStyle(PrimaryButton())
+                        .disabled(library.syncing)
+                        Text("On your Mac, open Driftwall, go to Devices and press Add iPhone.")
+                            .font(.footnote).foregroundStyle(.secondary)
+                            .padding(.leading, 6)
+                    }
 
-                if library.syncing {
-                    Section {
+                    VStack(alignment: .leading, spacing: 10) {
+                        SectionLabel(text: "Or paste the link")
+                        TextField("driftwall://pair…", text: $link)
+                            .textInputAutocapitalization(.never)
+                            .autocorrectionDisabled()
+                            .padding(14)
+                            .background(Color.card, in: RoundedRectangle(cornerRadius: 16, style: .continuous))
+                        Button("Connect") { connect(link) }
+                            .buttonStyle(SecondaryButton())
+                            .disabled(link.isEmpty || library.syncing)
+                    }
+
+                    if library.syncing {
                         HStack(spacing: 12) {
                             ProgressView()
                             Text("Connecting… press Allow on your Mac.")
                         }
-                    }
-                } else if let message = library.message {
-                    Section {
-                        Text(message).foregroundStyle(.red)
+                        .card()
+                    } else if let message = library.message {
+                        Text(message).foregroundStyle(.red).card()
                     }
                 }
+                .padding(.horizontal, 20)
+                .padding(.bottom, 24)
             }
             .navigationTitle("Driftwall")
             .onAppear { if name.isEmpty { name = library.phoneName } }

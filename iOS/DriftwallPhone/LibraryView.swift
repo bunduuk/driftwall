@@ -8,31 +8,32 @@ struct LibraryView: View {
         heartsOnly ? library.pictures.filter(\.liked) : library.pictures
     }
 
-    private let columns = [GridItem(.adaptive(minimum: 100), spacing: 8)]
+    private let columns = Array(repeating: GridItem(.flexible(), spacing: 10), count: 3)
 
     var body: some View {
         NavigationStack {
             ScrollView {
-                VStack(alignment: .leading, spacing: 16) {
-                    HStack(alignment: .firstTextBaseline, spacing: 8) {
+                VStack(alignment: .leading, spacing: 18) {
+                    HStack(alignment: .lastTextBaseline, spacing: 10) {
                         Text("\(library.pictures.count)")
-                            .font(.system(size: 40, weight: .bold, design: .rounded))
+                            .font(.system(size: 52, weight: .bold, design: .rounded))
                             .foregroundStyle(Color.driftwall)
-                        Text("wallpapers on this phone").foregroundStyle(.secondary)
+                        Text("wallpapers on this phone")
+                            .font(.subheadline)
+                            .foregroundStyle(.secondary)
                     }
+                    .padding(.leading, 4)
 
-                    Picker("Show", selection: $heartsOnly) {
-                        Text("All").tag(false)
-                        Text("Hearts").tag(true)
-                    }
-                    .pickerStyle(.segmented)
+                    Chips(options: [false, true], selection: $heartsOnly,
+                          title: { $0 ? "Hearts" : "All" },
+                          icon: { $0 ? "heart.fill" : "square.grid.2x2" })
 
                     if shown.isEmpty {
                         ContentUnavailableView(heartsOnly ? "No hearts yet" : "No wallpapers yet",
                                                systemImage: heartsOnly ? "heart" : "photo")
                             .padding(.top, 40)
                     } else {
-                        LazyVGrid(columns: columns, spacing: 8) {
+                        LazyVGrid(columns: columns, spacing: 10) {
                             ForEach(shown) { picture in
                                 NavigationLink(value: picture) { Cell(picture: picture) }
                                     .buttonStyle(.plain)
@@ -40,7 +41,8 @@ struct LibraryView: View {
                         }
                     }
                 }
-                .padding()
+                .padding(.horizontal, 20)
+                .padding(.bottom, 24)
             }
             .refreshable { await library.sync() }
             .navigationTitle("Library")
@@ -56,19 +58,17 @@ struct LibraryView: View {
             let isCurrent = picture.id == library.current?.id
             WallpaperImage(id: picture.id, maxPixel: 300)
                 .aspectRatio(screenRatio, contentMode: .fit)
-                .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
+                .clipShape(RoundedRectangle(cornerRadius: 16, style: .continuous))
                 .overlay {
-                    if isCurrent {
-                        RoundedRectangle(cornerRadius: 12, style: .continuous)
-                            .strokeBorder(Color.driftwall, lineWidth: 3)
-                    }
+                    RoundedRectangle(cornerRadius: 16, style: .continuous)
+                        .strokeBorder(isCurrent ? Color.driftwall : Color.hairline, lineWidth: isCurrent ? 3 : 1)
                 }
                 .overlay(alignment: .topTrailing) {
                     if picture.liked {
                         Image(systemName: "heart.fill")
                             .font(.caption)
                             .foregroundStyle(Color.driftwall)
-                            .padding(6)
+                            .padding(7)
                     }
                 }
         }
@@ -86,29 +86,35 @@ struct PictureView: View {
         VStack(spacing: 16) {
             WallpaperImage(id: picture.id, maxPixel: 1400)
                 .aspectRatio(screenRatio, contentMode: .fit)
-                .clipShape(RoundedRectangle(cornerRadius: 24, style: .continuous))
+                .clipShape(RoundedRectangle(cornerRadius: 34, style: .continuous))
+                .overlay(RoundedRectangle(cornerRadius: 34, style: .continuous)
+                    .strokeBorder(Color.white.opacity(0.18), lineWidth: 1))
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
 
-            TargetPicker()
+            VStack(spacing: 14) {
+                TargetPicker()
+                HStack(spacing: 10) {
+                    Button {
+                        library.apply(picture)
+                    } label: {
+                        Label(library.actionTitle, systemImage: library.target.icon)
+                    }
+                    .buttonStyle(PrimaryButton())
 
-            Button {
-                library.apply(picture)
-            } label: {
-                Label(library.actionTitle, systemImage: library.target.icon)
-                    .frame(maxWidth: .infinity)
+                    Button {
+                        library.toggleLike(picture)
+                    } label: {
+                        Image(systemName: liked ? "heart.fill" : "heart")
+                            .foregroundStyle(liked ? Color.driftwall : .white)
+                    }
+                    .buttonStyle(SecondaryButton())
+                }
             }
-            .buttonStyle(.borderedProminent)
-            .controlSize(.large)
+            .card()
         }
-        .padding()
+        .padding(.horizontal, 20)
+        .padding(.bottom, 12)
         .navigationTitle("Wallpaper")
         .navigationBarTitleDisplayMode(.inline)
-        .toolbar {
-            Button {
-                library.toggleLike(picture)
-            } label: {
-                Image(systemName: liked ? "heart.fill" : "heart")
-            }
-        }
     }
 }

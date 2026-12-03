@@ -12,49 +12,63 @@ struct NowView: View {
     var body: some View {
         NavigationStack {
             ScrollView {
-                VStack(spacing: 16) {
+                VStack(spacing: 18) {
                     if let shown = library.shown {
                         WallpaperImage(id: shown.id, maxPixel: 1000)
                             .aspectRatio(screenRatio, contentMode: .fit)
-                            .frame(maxHeight: 440)
-                            .clipShape(RoundedRectangle(cornerRadius: 24, style: .continuous))
+                            .frame(maxHeight: 460)
+                            .clipShape(RoundedRectangle(cornerRadius: 38, style: .continuous))
+                            .overlay(RoundedRectangle(cornerRadius: 38, style: .continuous)
+                                .strokeBorder(Color.white.opacity(0.18), lineWidth: 1))
                             .frame(maxWidth: .infinity)
 
-                        Text(caption).font(.subheadline).foregroundStyle(.secondary)
+                        Label(caption, systemImage: "circle.fill")
+                            .labelStyle(CaptionLabel())
 
-                        TargetPicker()
+                        VStack(spacing: 14) {
+                            TargetPicker()
+                            HStack(spacing: 10) {
+                                Button {
+                                    library.apply(shown)
+                                } label: {
+                                    Label(library.actionTitle, systemImage: library.target.icon)
+                                }
+                                .buttonStyle(PrimaryButton())
 
-                        HStack(spacing: 12) {
-                            Button {
-                                library.apply(shown)
-                            } label: {
-                                Label(library.actionTitle, systemImage: library.target.icon)
-                                    .frame(maxWidth: .infinity)
+                                Button {
+                                    library.showNext()
+                                } label: {
+                                    Label("Next", systemImage: "forward.fill")
+                                }
+                                .buttonStyle(SecondaryButton())
                             }
-                            .buttonStyle(.borderedProminent)
-
-                            Button {
-                                library.showNext()
-                            } label: {
-                                Label("Next", systemImage: "forward.fill")
-                            }
-                            .buttonStyle(.bordered)
                         }
-                        .controlSize(.large)
+                        .card()
                     } else {
                         ContentUnavailableView("No wallpapers yet", systemImage: "photo",
                                                description: Text("Pull down to fetch them from your Mac."))
                             .padding(.top, 60)
                     }
 
-                    SyncLine().frame(maxWidth: .infinity, alignment: .leading)
+                    SyncLine()
 
                     if !library.shortcutAdded { ShortcutBox() }
                 }
-                .padding()
+                .padding(.horizontal, 20)
+                .padding(.bottom, 24)
             }
             .refreshable { await library.sync() }
             .navigationTitle("Driftwall")
+        }
+    }
+}
+
+/// The caption under the picture: a small orange dot and a line of text.
+private struct CaptionLabel: LabelStyle {
+    func makeBody(configuration: Configuration) -> some View {
+        HStack(spacing: 8) {
+            configuration.icon.font(.system(size: 6)).foregroundStyle(Color.driftwall)
+            configuration.title.font(.subheadline).foregroundStyle(.secondary)
         }
     }
 }
@@ -64,21 +78,20 @@ struct ShortcutBox: View {
     @EnvironmentObject private var library: PhoneLibrary
 
     var body: some View {
-        GroupBox {
-            VStack(alignment: .leading, spacing: 12) {
-                Text("iPhone only lets Shortcuts change the wallpaper. Add the Driftwall shortcut, then confirm it in the screen Apple shows.")
-                    .font(.subheadline)
-                    .foregroundStyle(.secondary)
-                    .frame(maxWidth: .infinity, alignment: .leading)
-                HStack {
-                    Button("Add the shortcut") { library.installShortcut() }
-                        .buttonStyle(.borderedProminent)
-                    Button("Done") { library.markShortcutAdded(true) }
-                        .buttonStyle(.bordered)
-                }
-            }
-        } label: {
+        VStack(alignment: .leading, spacing: 12) {
             Label("One last step", systemImage: "wand.and.stars")
+                .font(.headline)
+                .foregroundStyle(Color.driftwall)
+            Text("iPhone only lets Shortcuts change the wallpaper. Add the Driftwall shortcut, then confirm it in the screen Apple shows.")
+                .font(.subheadline)
+                .foregroundStyle(.secondary)
+            HStack(spacing: 10) {
+                Button("Add the shortcut") { library.installShortcut() }
+                    .buttonStyle(PrimaryButton())
+                Button("Done") { library.markShortcutAdded(true) }
+                    .buttonStyle(SecondaryButton())
+            }
         }
+        .card()
     }
 }
