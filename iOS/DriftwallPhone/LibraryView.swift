@@ -14,10 +14,27 @@ struct LibraryView: View {
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 14) {
-                Text("\(library.pictures.count) on this phone" + (heartsOnly ? " · \(shown.count) hearted" : ""))
-                    .font(.subheadline)
-                    .foregroundStyle(.secondary)
-                    .padding(.leading, 4)
+                HStack(alignment: .firstTextBaseline, spacing: 8) {
+                    Text("\(heartsOnly ? shown.count : library.pictures.count)")
+                        .font(.system(size: 44, weight: .bold, design: .rounded))
+                        .foregroundStyle(.white)
+                    Text(heartsOnly ? "hearted" : "wallpapers on this phone")
+                        .font(.headline)
+                        .foregroundStyle(.secondary)
+                    Spacer()
+                    if !heartsOnly {
+                        let hearted = library.pictures.filter(\.liked).count
+                        if hearted > 0 {
+                            Label("\(hearted)", systemImage: "heart.fill")
+                                .font(.subheadline.weight(.semibold))
+                                .foregroundStyle(Color.driftwall)
+                                .padding(.horizontal, 12).padding(.vertical, 6)
+                                .background(Color.card, in: Capsule())
+                        }
+                    }
+                }
+                .padding(.leading, 4)
+                .padding(.top, 4)
 
                 if shown.isEmpty {
                     ContentUnavailableView(heartsOnly ? "No hearts yet" : "No wallpapers yet",
