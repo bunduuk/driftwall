@@ -57,8 +57,9 @@ struct WindowTint: UIViewRepresentable {
             for sub in view.subviews {
                 if sub is UIScrollView { continue }
                 let name = String(describing: type(of: sub))
-                let page = name.contains("HostingView") && String(describing: type(of: view)).contains("UIViewControllerWrapperView")
-                if name.contains("UILayoutContainerView") || page, let c = sub.backgroundColor, isDarkOpaque(c) {
+                let inWrapper = String(describing: type(of: view)).contains("UIViewControllerWrapperView")
+                let page = inWrapper && name.contains("HostingView")
+                if name.contains("UILayoutContainerView") || inWrapper, let c = sub.backgroundColor, isDarkOpaque(c) {
                     sub.backgroundColor = .clear
                 }
                 if page { continue }   // what is inside a page is SwiftUI's
@@ -89,7 +90,7 @@ extension View {
 }
 
 /// The wallpaper on show, blown up and blurred into a soft glow.
-/// Use it as a page's `.background { Ambient() }`, never as a ZStack sibling: its picture would stretch the layout.
+/// Drawn once, as the background of the whole app (see ContentView). Never as a ZStack sibling: its picture would stretch the layout.
 struct Ambient: View {
     @EnvironmentObject var library: PhoneLibrary
 
@@ -487,7 +488,6 @@ struct LibraryScreen: View {
                 .refreshable { await library.sync() }
             }
             .toolbar(.hidden, for: .navigationBar)
-            .background { Ambient() }   // inside the stack: the stack paints an opaque background of its own
             .navigationDestination(for: StoredPicture.self) { picture in
                 DetailView(picture: picture)
             }
@@ -631,7 +631,6 @@ struct DetailView: View {
             }
             .padding(.horizontal, 24).padding(.vertical, 12)
         }
-        .background { Ambient() }
         .toolbar(.hidden, for: .navigationBar)
     }
 }
