@@ -9,6 +9,8 @@ final class PhoneLibrary: ObservableObject {
     @Published private(set) var syncing = false
     @Published private(set) var progress: (done: Int, total: Int)?
     @Published var message: String?
+    /// A short note about something just done, such as "Sent to your Mac".
+    @Published var notice: String?
     @Published var phoneName = Storage.phoneName
 
     var isPaired: Bool { mac != nil && Storage.secret != nil }
@@ -88,13 +90,26 @@ final class PhoneLibrary: ObservableObject {
                 state.currentID = picture.id
                 state.currentBy = "phone"
                 state.currentAt = Date()
-                if t.pushesToMac { state.pendingChoice = picture.id }
             }
+            // Always tell the Mac, even when this picture is already the one in use here: the Mac may not have it.
+            if t.pushesToMac { state.pendingChoice = picture.id }
             if t.setsPhone { state.pendingApply = picture.id }
         }
         previewID = nil
         reload()
-        if t.pushesToMac { Task { await MacLink.push(); reload() } }
+        if t.pushesToMac {
+            notice = "Sending to your Mac…"
+            Task {
+                let sent = await MacLink.push()
+                reload()
+                if sent {
+                    notice = "Sent to your Mac"
+                } else {
+                    notice = nil
+                    message = "Could not reach your Mac. Open Driftwall there and keep both on the same Wi-Fi, then try again."
+                }
+            }
+        }
         if t.setsPhone { runShortcut() }
     }
 

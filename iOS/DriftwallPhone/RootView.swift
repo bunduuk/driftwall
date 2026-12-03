@@ -67,6 +67,8 @@ struct SyncLine: View {
                 }
             } else if let message = library.message {
                 Text(message).foregroundStyle(.red)
+            } else if let notice = library.notice {
+                Text(notice)
             } else if let synced = library.state.syncedAt {
                 Text("Synced \(synced.formatted(.relative(presentation: .named)))")
             }
