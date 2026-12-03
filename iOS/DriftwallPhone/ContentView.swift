@@ -101,8 +101,8 @@ struct DebugProbe: UIViewRepresentable {
             collect(window, in: window, depth: 0, into: &found)
 
             var rows = debug.rows.filter { $0.view != nil }
-            for row in rows where row.cleared { row.view?.backgroundColor = .clear }   // the system repaints them
             for new in found where !rows.contains(where: { $0.id == new.id }) { rows.append(new) }
+            for row in rows where row.cleared { row.view?.backgroundColor = .clear }   // the system repaints them
             if rows.count != debug.rows.count || zip(rows, debug.rows).contains(where: { $0.id != $1.id }) {
                 debug.rows = rows
             }
@@ -118,11 +118,20 @@ struct DebugProbe: UIViewRepresentable {
                     if c.getRed(&r, green: &g, blue: &b, alpha: &a), a > 0.01, rows.count < 24 {
                         let title = "\(short(sub)) < \(sub.superview.map(short) ?? "-")  y\(Int(f.minY))-\(Int(f.maxY))  \(String(format: "%.2f,%.2f,%.2f,%.2f", r, g, b, a))"
                         // The current colour is not the original if the row is already cleared, so keep the first one seen.
-                        rows.append(DebugSwitches.Row(id: ObjectIdentifier(sub), title: title, view: sub, original: c))
+                        // The tab controller's container and each page's hosting view are the two that paint the strip.
+                        let culprit = isCulprit(sub, parent: view) && a > 0.5 && max(r, g, b) < 0.12
+                        rows.append(DebugSwitches.Row(id: ObjectIdentifier(sub), title: title, view: sub, original: c, cleared: culprit))
                     }
                 }
                 collect(sub, in: window, depth: depth + 1, into: &rows)
             }
+        }
+
+        private func isCulprit(_ view: UIView, parent: UIView) -> Bool {
+            let name = String(describing: type(of: view))
+            let parentName = String(describing: type(of: parent))
+            return name.contains("UILayoutContainerView")
+                || (name.contains("HostingView") && parentName.contains("UIViewControllerWrapperView"))
         }
 
         private func short(_ view: UIView) -> String {
