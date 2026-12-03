@@ -17,7 +17,7 @@ struct ContentView: View {
         // Behind everything: anything a page's own glow does not reach (the strip under the tab bar) shows this one.
         .background { Ambient(kind: .rootGlow) }
         .background { DebugProbe() }
-        .overlay(alignment: .top) { DebugPanel() }   // TEMPORARY: switches for every layer, to find the bottom strip
+        // .overlay(alignment: .top) { DebugPanel() }   // switch back on to get the layer switches again
     }
 }
 
