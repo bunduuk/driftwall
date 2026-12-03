@@ -2,6 +2,7 @@ import SwiftUI
 
 struct LibraryView: View {
     @EnvironmentObject private var library: PhoneLibrary
+    @Environment(\.dismiss) private var dismiss
     @State private var heartsOnly = false
 
     private var shown: [StoredPicture] {
@@ -25,7 +26,16 @@ struct LibraryView: View {
                 } else {
                     LazyVGrid(columns: columns, spacing: 10) {
                         ForEach(shown) { picture in
-                            NavigationLink { PictureView(pictureID: picture.id) } label: { Cell(picture: picture) }
+                            Button {
+                                library.previewID = picture.id
+                                dismiss()
+                            } label: { Cell(picture: picture) }
+                            .contextMenu {
+                                Button(picture.liked ? "Remove heart" : "Heart",
+                                       systemImage: picture.liked ? "heart.slash" : "heart") {
+                                    library.toggleLike(picture)
+                                }
+                            }
                                 .buttonStyle(.plain)
                         }
                     }
@@ -67,34 +77,6 @@ struct LibraryView: View {
                             .padding(7)
                     }
                 }
-        }
-    }
-}
-
-/// One wallpaper, full size, with the choice of where to set it.
-struct PictureView: View {
-    @EnvironmentObject private var library: PhoneLibrary
-    let pictureID: String
-
-    var body: some View {
-        // Looked up live, so the heart updates here when it is tapped.
-        if let picture = library.pictures.first(where: { $0.id == pictureID }) {
-            VStack(spacing: 12) {
-                WallpaperImage(id: picture.id, maxPixel: 1400)
-                    .aspectRatio(screenRatio, contentMode: .fit)
-                    .clipShape(RoundedRectangle(cornerRadius: 34, style: .continuous))
-                    .overlay(RoundedRectangle(cornerRadius: 34, style: .continuous)
-                        .strokeBorder(Color.white.opacity(0.18), lineWidth: 1))
-                    .frame(maxWidth: .infinity, maxHeight: .infinity)
-
-                ControlDock(picture: picture)
-            }
-            .padding(.horizontal, 20)
-            .padding(.bottom, 8)
-            .navigationTitle("Wallpaper")
-            .navigationBarTitleDisplayMode(.inline)
-        } else {
-            ContentUnavailableView("Wallpaper not found", systemImage: "photo")
         }
     }
 }
