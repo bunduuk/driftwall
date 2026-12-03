@@ -15,71 +15,26 @@ struct ContentView: View {
             }
         }
         // Behind everything: anything a page's own glow does not reach (the strip under the tab bar) shows this one.
-        .background { Ambient(kind: .rootGlow) }
-        .background { DebugProbe() }
-        // .overlay(alignment: .top) { DebugPanel() }   // switch back on to get the layer switches again
+        .background { Ambient() }
+        .background { WindowTint() }
     }
 }
 
-// MARK: - TEMPORARY: finding the bottom strip
+// MARK: - The strip along the bottom
 
-/// Switches for every layer that could paint the strip. Nothing is changed until you switch something.
-final class DebugSwitches: ObservableObject {
-    static let shared = DebugSwitches()
+/// The strip along the bottom of every screen is two of UIKit's own views painted opaque black, behind the
+/// pages: the tab controller's container (`UILayoutContainerView`) and each page's hosting view (the
+/// `HostingView` inside a `UIViewControllerWrapperView`). SwiftUI backgrounds cannot cover them and the
+/// system repaints them, so they are made see-through again every so often and the glow behind shows.
+/// The walk stops at each page's hosting view and at scroll views, so it stays cheap.
+struct WindowTint: UIViewRepresentable {
+    static let colour = UIColor(red: 0.035, green: 0.065, blue: 0.115, alpha: 1)
 
-    enum Layer: String, CaseIterable, Identifiable {
-        case appBackdrop = "App backdrop (SwiftUI gradient)"
-        case rootGlow = "Root glow (SwiftUI, behind everything)"
-        case pageGlow = "Page glow (SwiftUI, each page)"
-        case windowColour = "Window colour (UIKit navy)"
-        var id: String { rawValue }
-    }
+    func makeUIView(context: Context) -> TintView { TintView() }
+    func updateUIView(_ view: TintView, context: Context) {}
 
-    struct Row: Identifiable {
-        let id: ObjectIdentifier
-        let title: String
-        weak var view: UIView?
-        let original: UIColor
-        var cleared = false
-    }
-
-    @Published var hidden: Set<Layer> = []
-    @Published var rows: [Row] = []
-
-    func visible(_ layer: Layer) -> Bool { !hidden.contains(layer) }
-
-    func setLayer(_ layer: Layer, shown: Bool) {
-        if shown { hidden.remove(layer) } else { hidden.insert(layer) }
-    }
-
-    func setCleared(_ id: ObjectIdentifier, _ on: Bool) {
-        guard let i = rows.firstIndex(where: { $0.id == id }) else { return }
-        rows[i].cleared = on
-        if let view = rows[i].view { view.backgroundColor = on ? .clear : rows[i].original }
-    }
-
-    func setAllCleared(_ on: Bool) {
-        for row in rows { setCleared(row.id, on) }
-    }
-}
-
-struct AppBackdrop: View {
-    @ObservedObject private var debug = DebugSwitches.shared
-
-    var body: some View {
-        if debug.visible(.appBackdrop) { Palette.background.ignoresSafeArea() } else { Color.clear }
-    }
-}
-
-/// Looks through the UIKit views under the app and lists every one that reaches the bottom edge and has a
-/// background colour. A row switched on is made see-through (and kept so, because the system repaints it).
-struct DebugProbe: UIViewRepresentable {
-    func makeUIView(context: Context) -> ProbeView { ProbeView() }
-    func updateUIView(_ view: ProbeView, context: Context) { DispatchQueue.main.async { view.scan() } }
-
-    final class ProbeView: UIView {
+    final class TintView: UIView {
         private var timer: Timer?
-        private let navy = UIColor(red: 0.035, green: 0.065, blue: 0.115, alpha: 1)
 
         override init(frame: CGRect) { super.init(frame: frame); isUserInteractionEnabled = false }
         required init?(coder: NSCoder) { fatalError() }
@@ -87,108 +42,38 @@ struct DebugProbe: UIViewRepresentable {
         override func didMoveToWindow() {
             super.didMoveToWindow()
             timer?.invalidate()
-            guard window != nil else { return }
-            scan()
-            timer = Timer.scheduledTimer(withTimeInterval: 0.5, repeats: true) { [weak self] _ in self?.scan() }
-        }
-
-        func scan() {
             guard let window else { return }
-            let debug = DebugSwitches.shared
-            window.backgroundColor = debug.visible(.windowColour) ? navy : nil
-
-            var found: [DebugSwitches.Row] = []
-            collect(window, in: window, depth: 0, into: &found)
-
-            var rows = debug.rows.filter { $0.view != nil }
-            for new in found where !rows.contains(where: { $0.id == new.id }) { rows.append(new) }
-            for row in rows where row.cleared { row.view?.backgroundColor = .clear }   // the system repaints them
-            if rows.count != debug.rows.count || zip(rows, debug.rows).contains(where: { $0.id != $1.id }) {
-                debug.rows = rows
+            window.backgroundColor = WindowTint.colour
+            sweep(window, depth: 0)
+            // A tab or a picture opened later brings new UIKit views, so look again now and then.
+            timer = Timer.scheduledTimer(withTimeInterval: 0.5, repeats: true) { [weak self] _ in
+                guard let window = self?.window else { return }
+                self?.sweep(window, depth: 0)
             }
         }
 
-        private func collect(_ view: UIView, in window: UIWindow, depth: Int, into rows: inout [DebugSwitches.Row]) {
+        private func sweep(_ view: UIView, depth: Int) {
+            guard depth < 14 else { return }
             for sub in view.subviews {
-                if sub === self { continue }
-                if sub is UILabel || sub is UIImageView || sub is UIControl || sub is UIVisualEffectView { continue }
-                let f = sub.convert(sub.bounds, to: window)
-                if f.height >= 20, f.maxY >= window.bounds.maxY - 1, let c = sub.backgroundColor {
-                    var r: CGFloat = 0, g: CGFloat = 0, b: CGFloat = 0, a: CGFloat = 0
-                    if c.getRed(&r, green: &g, blue: &b, alpha: &a), a > 0.01, rows.count < 24 {
-                        let title = "\(short(sub)) < \(sub.superview.map(short) ?? "-")  y\(Int(f.minY))-\(Int(f.maxY))  \(String(format: "%.2f,%.2f,%.2f,%.2f", r, g, b, a))"
-                        // The current colour is not the original if the row is already cleared, so keep the first one seen.
-                        // The tab controller's container and each page's hosting view are the two that paint the strip.
-                        let culprit = isCulprit(sub, parent: view) && a > 0.5 && max(r, g, b) < 0.12
-                        rows.append(DebugSwitches.Row(id: ObjectIdentifier(sub), title: title, view: sub, original: c, cleared: culprit))
-                    }
+                if sub is UIScrollView { continue }
+                let name = String(describing: type(of: sub))
+                let page = name.contains("HostingView") && String(describing: type(of: view)).contains("UIViewControllerWrapperView")
+                if name.contains("UILayoutContainerView") || page, let c = sub.backgroundColor, isDarkOpaque(c) {
+                    sub.backgroundColor = .clear
                 }
-                collect(sub, in: window, depth: depth + 1, into: &rows)
+                if page { continue }   // what is inside a page is SwiftUI's
+                sweep(sub, depth: depth + 1)
             }
         }
 
-        private func isCulprit(_ view: UIView, parent: UIView) -> Bool {
-            let name = String(describing: type(of: view))
-            let parentName = String(describing: type(of: parent))
-            return name.contains("UILayoutContainerView")
-                || (name.contains("HostingView") && parentName.contains("UIViewControllerWrapperView"))
-        }
-
-        private func short(_ view: UIView) -> String {
-            String(describing: type(of: view)).split(separator: "<").first.map(String.init) ?? "?"
-        }
-    }
-}
-
-/// The switches. Tap "debug" to open it. ON for a SwiftUI layer means shown; ON for a UIKit view means
-/// made see-through. Start from how the strip looks now and change one thing at a time.
-struct DebugPanel: View {
-    @ObservedObject private var debug = DebugSwitches.shared
-    @State private var open = false
-
-    var body: some View {
-        VStack(alignment: .trailing, spacing: 6) {
-            Button { open.toggle() } label: {
-                Text(open ? "debug  (close)" : "debug")
-                    .font(.system(size: 11, weight: .bold, design: .monospaced))
-                    .padding(.horizontal, 10).padding(.vertical, 5)
-                    .background(Color.yellow, in: Capsule()).foregroundStyle(.black)
+        private func isDarkOpaque(_ colour: UIColor) -> Bool {
+            var r: CGFloat = 0, g: CGFloat = 0, b: CGFloat = 0, a: CGFloat = 0
+            guard colour.getRed(&r, green: &g, blue: &b, alpha: &a) else {
+                var w: CGFloat = 0
+                return colour.getWhite(&w, alpha: &a) && a > 0.5 && w < 0.12
             }
-            if open {
-                ScrollView {
-                    VStack(alignment: .leading, spacing: 6) {
-                        Text("SwiftUI layers (on = shown)").font(.system(size: 10, weight: .bold, design: .monospaced))
-                        ForEach(DebugSwitches.Layer.allCases) { layer in
-                            Toggle(isOn: Binding(get: { debug.visible(layer) }, set: { debug.setLayer(layer, shown: $0) })) {
-                                Text(layer.rawValue).font(.system(size: 10, design: .monospaced))
-                            }
-                        }
-                        Divider()
-                        HStack {
-                            Text("UIKit views at the bottom edge (on = see-through)")
-                                .font(.system(size: 10, weight: .bold, design: .monospaced))
-                            Spacer()
-                        }
-                        HStack(spacing: 8) {
-                            Button("all on") { debug.setAllCleared(true) }
-                            Button("all off") { debug.setAllCleared(false) }
-                        }
-                        .font(.system(size: 10, weight: .bold, design: .monospaced))
-                        ForEach(Array(debug.rows.enumerated()), id: \.element.id) { index, row in
-                            Toggle(isOn: Binding(get: { row.cleared }, set: { debug.setCleared(row.id, $0) })) {
-                                Text("\(index + 1). \(row.title)").font(.system(size: 9, design: .monospaced))
-                            }
-                        }
-                    }
-                    .padding(8)
-                }
-                .frame(maxHeight: 360)
-                .background(Color.black.opacity(0.85), in: RoundedRectangle(cornerRadius: 10))
-                .foregroundStyle(.white)
-            }
+            return a > 0.5 && max(r, g, b) < 0.12
         }
-        .padding(.top, 50).padding(.horizontal, 8)
-        .frame(maxWidth: .infinity, alignment: .trailing)
     }
 }
 
@@ -207,14 +92,8 @@ extension View {
 /// Use it as a page's `.background { Ambient() }`, never as a ZStack sibling: its picture would stretch the layout.
 struct Ambient: View {
     @EnvironmentObject var library: PhoneLibrary
-    @ObservedObject private var debug = DebugSwitches.shared
-    var kind: DebugSwitches.Layer = .pageGlow
 
     var body: some View {
-        if debug.visible(kind) { glow } else { Color.clear }
-    }
-
-    private var glow: some View {
         ZStack {
             Palette.background
             if let id = library.current?.id, library.isPaired {
@@ -555,7 +434,11 @@ struct LibraryScreen: View {
                         HStack(alignment: .firstTextBaseline) {
                             Text("Library").font(.system(size: 36, weight: .bold, design: .rounded))
                             Spacer()
-                            Text("\(library.pictures.count) on this phone").font(.footnote).foregroundStyle(.white.opacity(0.55))
+                            VStack(alignment: .trailing, spacing: -2) {
+                                Text("\(library.pictures.count)")
+                                    .font(.system(size: 34, weight: .bold, design: .rounded)).foregroundStyle(Palette.orange)
+                                Text("wallpapers").font(.footnote).foregroundStyle(.white.opacity(0.6))
+                            }
                         }
                         .padding(.top, 8)
 

@@ -6,7 +6,7 @@ struct DriftwallApp: App {
 
     init() {
         // Anything the pages do not cover shows the glow's bottom colour, not hard black.
-        UIWindow.appearance().backgroundColor = UIColor(red: 0.035, green: 0.065, blue: 0.115, alpha: 1)
+        UIWindow.appearance().backgroundColor = WindowTint.colour
     }
 
     var body: some Scene {
@@ -14,7 +14,7 @@ struct DriftwallApp: App {
             ContentView()
                 .environmentObject(library)
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
-                .background { AppBackdrop() }
+                .background(Palette.background.ignoresSafeArea())
                 .preferredColorScheme(.dark)
                 .tint(Palette.orange)
         }
