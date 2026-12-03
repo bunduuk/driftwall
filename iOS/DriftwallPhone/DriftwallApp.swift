@@ -4,27 +4,16 @@ import SwiftUI
 struct DriftwallApp: App {
     @StateObject private var library = PhoneLibrary()
 
-    init() {
-        // Anything the pages do not cover shows the glow's bottom colour, not hard black.
-        UIWindow.appearance().backgroundColor = WindowTint.colour
-    }
-
     var body: some Scene {
         WindowGroup {
-            ContentView()
+            RootView()
                 .environmentObject(library)
-                .frame(maxWidth: .infinity, maxHeight: .infinity)
-                .background(Palette.background.ignoresSafeArea())
                 .preferredColorScheme(.dark)
-                .tint(Palette.orange)
+                .tint(.driftwall)
         }
     }
 }
 
-enum Palette {
-    static let orange = Color(red: 1.0, green: 0.55, blue: 0.25)
-    static let teal = Color(red: 0.10, green: 0.42, blue: 0.45)
-    static let background = LinearGradient(
-        colors: [Color(red: 0.03, green: 0.10, blue: 0.12), Color(red: 0.08, green: 0.06, blue: 0.05)],
-        startPoint: .topLeading, endPoint: .bottomTrailing)
+extension Color {
+    static let driftwall = Color(red: 1.0, green: 0.55, blue: 0.25)
 }
