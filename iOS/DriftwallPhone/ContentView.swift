@@ -9,7 +9,7 @@ struct ContentView: View {
         // (as a ZStack sibling it did, which pushed the pages under the status bar and bar off the screen).
         Group {
             if library.isPaired {
-                MainTabs()   // each tab also draws the glow itself, so the tab controller's backing never shows
+                MainTabs()   // the glow behind it (below) shows through the pages
             } else {
                 OnboardingView()
             }
@@ -445,10 +445,9 @@ struct MainTabs: View {
     @State private var libraryPath: [StoredPicture] = []
 
     var body: some View {
-        // The system tab bar. Each tab draws the glow as its own background, so nothing black shows under it.
+        // The system tab bar. The glow comes from the root behind it (see ContentView): a glow drawn per page left a strip at the bottom.
         TabView(selection: $tab) {
             NowScreen()
-                .background { Ambient() }
                 .tabItem { Label(AppTab.now.title, systemImage: AppTab.now.icon) }
                 .tag(AppTab.now)
             LibraryScreen(path: $libraryPath)
@@ -457,7 +456,6 @@ struct MainTabs: View {
                 .tabItem { Label(AppTab.library.title, systemImage: AppTab.library.icon) }
                 .tag(AppTab.library)
             SettingsView()
-                .background { Ambient() }
                 .tabItem { Label(AppTab.settings.title, systemImage: AppTab.settings.icon) }
                 .tag(AppTab.settings)
         }
