@@ -25,7 +25,7 @@ struct LibraryView: View {
                 } else {
                     LazyVGrid(columns: columns, spacing: 10) {
                         ForEach(shown) { picture in
-                            NavigationLink(value: picture) { Cell(picture: picture) }
+                            NavigationLink { PictureView(pictureID: picture.id) } label: { Cell(picture: picture) }
                                 .buttonStyle(.plain)
                         }
                     }
@@ -44,7 +44,6 @@ struct LibraryView: View {
                     .foregroundStyle(Color.driftwall)
             }
         }
-        .navigationDestination(for: StoredPicture.self) { PictureView(picture: $0) }
     }
 
     private struct Cell: View {
@@ -74,22 +73,28 @@ struct LibraryView: View {
 
 /// One wallpaper, full size, with the choice of where to set it.
 struct PictureView: View {
-    let picture: StoredPicture
+    @EnvironmentObject private var library: PhoneLibrary
+    let pictureID: String
 
     var body: some View {
-        VStack(spacing: 12) {
-            WallpaperImage(id: picture.id, maxPixel: 1400)
-                .aspectRatio(screenRatio, contentMode: .fit)
-                .clipShape(RoundedRectangle(cornerRadius: 34, style: .continuous))
-                .overlay(RoundedRectangle(cornerRadius: 34, style: .continuous)
-                    .strokeBorder(Color.white.opacity(0.18), lineWidth: 1))
-                .frame(maxWidth: .infinity, maxHeight: .infinity)
+        // Looked up live, so the heart updates here when it is tapped.
+        if let picture = library.pictures.first(where: { $0.id == pictureID }) {
+            VStack(spacing: 12) {
+                WallpaperImage(id: picture.id, maxPixel: 1400)
+                    .aspectRatio(screenRatio, contentMode: .fit)
+                    .clipShape(RoundedRectangle(cornerRadius: 34, style: .continuous))
+                    .overlay(RoundedRectangle(cornerRadius: 34, style: .continuous)
+                        .strokeBorder(Color.white.opacity(0.18), lineWidth: 1))
+                    .frame(maxWidth: .infinity, maxHeight: .infinity)
 
-            ControlDock(picture: picture)
+                ControlDock(picture: picture)
+            }
+            .padding(.horizontal, 20)
+            .padding(.bottom, 8)
+            .navigationTitle("Wallpaper")
+            .navigationBarTitleDisplayMode(.inline)
+        } else {
+            ContentUnavailableView("Wallpaper not found", systemImage: "photo")
         }
-        .padding(.horizontal, 20)
-        .padding(.bottom, 8)
-        .navigationTitle("Wallpaper")
-        .navigationBarTitleDisplayMode(.inline)
     }
 }
