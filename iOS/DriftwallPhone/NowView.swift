@@ -35,6 +35,7 @@ struct HomeView: View {
                 }
 
                 VStack(spacing: 12) {
+                    topBar
                     Spacer()
                     if let shown = library.shown {
                         if !library.shortcutAdded { ShortcutBanner() }
@@ -49,24 +50,12 @@ struct HomeView: View {
                 .padding(.bottom, 8)
             }
             .animation(.easeInOut(duration: 0.35), value: library.shown?.id)
-            // The bar stays (transparent) instead of being hidden, so pushing Library or Settings
-            // does not make the bar jump in and shift the page.
-            .toolbarBackground(.hidden, for: .navigationBar)
-            .navigationBarTitleDisplayMode(.inline)
-            .toolbar {
-                ToolbarItem(placement: .topBarLeading) { captionPill }
-                ToolbarItem(placement: .topBarTrailing) {
-                    HStack(spacing: 10) {
-                        NavigationLink { LibraryView() } label: { RoundIcon(name: "square.grid.2x2") }
-                        NavigationLink { SettingsView() } label: { RoundIcon(name: "gearshape") }
-                    }
-                }
-            }
+            .toolbar(.hidden, for: .navigationBar)
         }
     }
 
-    @ViewBuilder private var captionPill: some View {
-        if library.shown != nil {
+    private var topBar: some View {
+        HStack(alignment: .top, spacing: 10) {
             VStack(alignment: .leading, spacing: 3) {
                 HStack(spacing: 7) {
                     Circle().fill(Color.driftwall).frame(width: 6, height: 6)
@@ -77,6 +66,12 @@ struct HomeView: View {
             .foregroundStyle(.white)
             .padding(.horizontal, 12).padding(.vertical, 8)
             .background(Color.black.opacity(0.5), in: RoundedRectangle(cornerRadius: 16, style: .continuous))
+            .opacity(library.shown == nil ? 0 : 1)
+
+            Spacer(minLength: 0)
+
+            NavigationLink { LibraryView() } label: { RoundIcon(name: "square.grid.2x2") }
+            NavigationLink { SettingsView() } label: { RoundIcon(name: "gearshape") }
         }
     }
 }
