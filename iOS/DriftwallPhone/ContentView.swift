@@ -15,6 +15,10 @@ struct ContentView: View {
         // One plain background behind everything. No glow.
         .background { Palette.background.ignoresSafeArea() }
         .background { WindowTint() }
+        // A solid band behind the clock and battery, so scrolled pages never show through them.
+        .overlay(alignment: .top) {
+            Color(red: 0.03, green: 0.10, blue: 0.12).frame(height: 0).ignoresSafeArea(edges: .top)
+        }
     }
 }
 
@@ -79,10 +83,10 @@ struct WindowTint: UIViewRepresentable {
 // MARK: - Look
 
 extension View {
-    /// Frosted glass with a thin bright edge.
+    /// A see-through panel with a thin bright edge. A plain fill, not a blur: blur redraws slowly and picks up colour from behind.
     func glass(_ radius: CGFloat = 22) -> some View {
         self
-            .background(.ultraThinMaterial, in: RoundedRectangle(cornerRadius: radius, style: .continuous))
+            .background(Color.white.opacity(0.07), in: RoundedRectangle(cornerRadius: radius, style: .continuous))
             .overlay(RoundedRectangle(cornerRadius: radius, style: .continuous).strokeBorder(Color.white.opacity(0.14), lineWidth: 1))
     }
 }
@@ -96,7 +100,6 @@ struct GlowButton: ButtonStyle {
             .padding(.vertical, compact ? 11 : 16).frame(maxWidth: .infinity)
             .background(LinearGradient(colors: [Palette.orange, Color(red: 1, green: 0.36, blue: 0.32)],
                                        startPoint: .leading, endPoint: .trailing), in: Capsule())
-            .shadow(color: Palette.orange.opacity(0.5), radius: 18, y: 8)
             .scaleEffect(configuration.isPressed ? 0.97 : 1)
             .animation(.spring(response: 0.25), value: configuration.isPressed)
     }
@@ -187,7 +190,6 @@ struct OnboardingView: View {
             VStack(alignment: .leading, spacing: 22) {
                 Spacer(minLength: 24)
                 Image(systemName: "wind").font(.system(size: 40, weight: .semibold)).foregroundStyle(Palette.orange)
-                    .shadow(color: Palette.orange.opacity(0.6), radius: 14)
                 Text("Driftwall").font(.system(size: 46, weight: .bold, design: .rounded))
                 Text("Your Mac's wallpapers, cut to fit this iPhone, kept on the phone, and the same wallpaper on both.")
                     .font(.title3).foregroundStyle(.secondary)
@@ -259,7 +261,7 @@ struct OnboardingView: View {
                     Spacer()
                     Text("Point at the code on your Mac")
                         .font(.headline).padding(.horizontal, 18).padding(.vertical, 10)
-                        .background(.ultraThinMaterial, in: Capsule())
+                        .background(Color.black.opacity(0.55), in: Capsule())
                         .padding(.bottom, 50)
                 }
                 .frame(maxWidth: .infinity)
@@ -439,11 +441,10 @@ struct LibraryScreen: View {
                                             .clipShape(RoundedRectangle(cornerRadius: 18, style: .continuous))
                                             .overlay(RoundedRectangle(cornerRadius: 18, style: .continuous)
                                                 .strokeBorder(isCurrent ? Palette.orange : Color.white.opacity(0.12), lineWidth: isCurrent ? 2.5 : 1))
-                                            .shadow(color: isCurrent ? Palette.orange.opacity(0.45) : .black.opacity(0.35), radius: isCurrent ? 14 : 8, y: 5)
                                             .overlay(alignment: .topTrailing) {
                                                 if picture.liked {
                                                     Image(systemName: "heart.fill").font(.caption2).foregroundStyle(Palette.orange)
-                                                        .padding(6).background(.ultraThinMaterial, in: Circle()).padding(6)
+                                                        .padding(6).background(Color.black.opacity(0.55), in: Circle()).padding(6)
                                                 }
                                             }
                                     }
@@ -499,10 +500,6 @@ struct NowCard: View {
                     .frame(height: 420)
                     .clipShape(RoundedRectangle(cornerRadius: 42, style: .continuous))
                     .overlay(RoundedRectangle(cornerRadius: 42, style: .continuous).strokeBorder(Color.white.opacity(0.28), lineWidth: 1.5))
-                    .background {
-                        RoundedRectangle(cornerRadius: 42, style: .continuous)
-                            .fill(Palette.orange.opacity(0.5)).blur(radius: 38).scaleEffect(0.92).offset(y: 14)
-                    }
                     .id(shown.id)
                     .transition(.opacity.combined(with: .scale(scale: 0.96)))
                 Text(caption)
@@ -580,7 +577,6 @@ struct DetailView: View {
                     .aspectRatio(phoneRatio, contentMode: .fit)
                     .clipShape(RoundedRectangle(cornerRadius: 36, style: .continuous))
                     .overlay(RoundedRectangle(cornerRadius: 36, style: .continuous).strokeBorder(Color.white.opacity(0.28), lineWidth: 1.5))
-                    .shadow(color: .black.opacity(0.5), radius: 24, y: 12)
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
                 HStack(spacing: 12) {
                     Button {
