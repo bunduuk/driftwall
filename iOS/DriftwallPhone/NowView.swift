@@ -1,5 +1,6 @@
 import SwiftUI
 
+/// One screen, no scrolling: the picture takes the room there is, the controls sit under it.
 struct NowView: View {
     @EnvironmentObject private var library: PhoneLibrary
 
@@ -11,87 +12,61 @@ struct NowView: View {
 
     var body: some View {
         NavigationStack {
-            ScrollView {
-                VStack(spacing: 18) {
-                    if let shown = library.shown {
-                        WallpaperImage(id: shown.id, maxPixel: 1000)
-                            .aspectRatio(screenRatio, contentMode: .fit)
-                            .frame(maxHeight: 460)
-                            .clipShape(RoundedRectangle(cornerRadius: 38, style: .continuous))
-                            .overlay(RoundedRectangle(cornerRadius: 38, style: .continuous)
-                                .strokeBorder(Color.white.opacity(0.18), lineWidth: 1))
-                            .frame(maxWidth: .infinity)
+            VStack(spacing: 12) {
+                if let shown = library.shown {
+                    WallpaperImage(id: shown.id, maxPixel: 1000)
+                        .aspectRatio(screenRatio, contentMode: .fit)
+                        .clipShape(RoundedRectangle(cornerRadius: 34, style: .continuous))
+                        .overlay(RoundedRectangle(cornerRadius: 34, style: .continuous)
+                            .strokeBorder(Color.white.opacity(0.18), lineWidth: 1))
+                        .frame(maxWidth: .infinity, maxHeight: .infinity)
 
-                        Label(caption, systemImage: "circle.fill")
-                            .labelStyle(CaptionLabel())
-
-                        VStack(spacing: 14) {
-                            TargetPicker()
-                            HStack(spacing: 10) {
-                                Button {
-                                    library.apply(shown)
-                                } label: {
-                                    Label(library.actionTitle, systemImage: library.target.icon)
-                                }
-                                .buttonStyle(PrimaryButton())
-
-                                Button {
-                                    library.showNext()
-                                } label: {
-                                    Label("Next", systemImage: "forward.fill")
-                                }
-                                .buttonStyle(SecondaryButton())
-                            }
-                        }
-                        .card()
-                    } else {
-                        ContentUnavailableView("No wallpapers yet", systemImage: "photo",
-                                               description: Text("Pull down to fetch them from your Mac."))
-                            .padding(.top, 60)
+                    HStack(spacing: 8) {
+                        Circle().fill(Color.driftwall).frame(width: 6, height: 6)
+                        Text(caption).font(.footnote).foregroundStyle(.secondary).lineLimit(1)
+                        Spacer(minLength: 8)
+                        SyncLine()
                     }
+                    .padding(.horizontal, 6)
 
+                    if !library.shortcutAdded { ShortcutBanner() }
+
+                    ControlDock(picture: shown, showNext: true)
+                } else {
+                    Spacer()
+                    ContentUnavailableView("No wallpapers yet", systemImage: "photo",
+                                           description: Text("Open Settings and press Sync now."))
                     SyncLine()
-
-                    if !library.shortcutAdded { ShortcutBox() }
+                    Spacer()
                 }
-                .padding(.horizontal, 20)
-                .padding(.bottom, 24)
             }
-            .refreshable { await library.sync() }
+            .padding(.horizontal, 20)
+            .padding(.bottom, 8)
             .navigationTitle("Driftwall")
+            .navigationBarTitleDisplayMode(.inline)
         }
     }
 }
 
-/// The caption under the picture: a small orange dot and a line of text.
-private struct CaptionLabel: LabelStyle {
-    func makeBody(configuration: Configuration) -> some View {
-        HStack(spacing: 8) {
-            configuration.icon.font(.system(size: 6)).foregroundStyle(Color.driftwall)
-            configuration.title.font(.subheadline).foregroundStyle(.secondary)
-        }
-    }
-}
-
-/// Shown until the person says the shortcut is added.
-struct ShortcutBox: View {
+/// A slim reminder, shown until the person says the shortcut is added.
+struct ShortcutBanner: View {
     @EnvironmentObject private var library: PhoneLibrary
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 12) {
-            Label("One last step", systemImage: "wand.and.stars")
-                .font(.headline)
+        HStack(spacing: 10) {
+            Image(systemName: "wand.and.stars").foregroundStyle(Color.driftwall)
+            Text("Add the shortcut to set wallpapers on this phone")
+                .font(.footnote)
+                .foregroundStyle(.secondary)
+                .lineLimit(2)
+            Spacer(minLength: 4)
+            Button("Add") { library.installShortcut() }
+                .font(.subheadline.weight(.semibold))
                 .foregroundStyle(Color.driftwall)
-            Text("iPhone only lets Shortcuts change the wallpaper. Add the Driftwall shortcut, then confirm it in the screen Apple shows.")
+            Button("Done") { library.markShortcutAdded(true) }
                 .font(.subheadline)
                 .foregroundStyle(.secondary)
-            HStack(spacing: 10) {
-                Button("Add the shortcut") { library.installShortcut() }
-                    .buttonStyle(PrimaryButton())
-                Button("Done") { library.markShortcutAdded(true) }
-                    .buttonStyle(SecondaryButton())
-            }
         }
-        .card()
+        .card(padding: 12)
     }
 }

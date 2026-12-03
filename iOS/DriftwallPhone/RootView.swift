@@ -66,10 +66,10 @@ extension View {
 struct PrimaryButton: ButtonStyle {
     func makeBody(configuration: Configuration) -> some View {
         configuration.label
-            .font(.headline)
+            .font(.subheadline.weight(.semibold))
             .foregroundStyle(.black)
             .frame(maxWidth: .infinity)
-            .padding(.vertical, 15)
+            .padding(.vertical, 11)
             .background(Color.driftwall, in: Capsule())
             .opacity(configuration.isPressed ? 0.8 : 1)
     }
@@ -79,10 +79,10 @@ struct PrimaryButton: ButtonStyle {
 struct SecondaryButton: ButtonStyle {
     func makeBody(configuration: Configuration) -> some View {
         configuration.label
-            .font(.headline)
+            .font(.subheadline.weight(.semibold))
             .foregroundStyle(.white)
-            .padding(.vertical, 15)
-            .padding(.horizontal, 20)
+            .padding(.vertical, 11)
+            .padding(.horizontal, 18)
             .background(Color.field, in: Capsule())
             .opacity(configuration.isPressed ? 0.7 : 1)
     }
@@ -108,7 +108,7 @@ struct Chips<T: Hashable>: View {
                     }
                     .font(.subheadline.weight(.semibold))
                     .frame(maxWidth: .infinity)
-                    .padding(.vertical, 11)
+                    .padding(.vertical, 8)
                     .foregroundStyle(on ? Color.black : Color.white.opacity(0.85))
                     .background(on ? Color.driftwall : Color.clear, in: Capsule())
                 }
@@ -180,7 +180,40 @@ struct SyncLine: View {
         }
         .font(.footnote)
         .foregroundStyle(.secondary)
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .padding(.leading, 6)
+        .lineLimit(1)
+    }
+}
+
+/// The controls under a picture: where to set it, then the buttons. Used on Now and on a single picture.
+struct ControlDock: View {
+    @EnvironmentObject private var library: PhoneLibrary
+    let picture: StoredPicture
+    var showNext = false
+
+    private var liked: Bool { library.pictures.first { $0.id == picture.id }?.liked ?? picture.liked }
+
+    var body: some View {
+        VStack(spacing: 10) {
+            TargetPicker()
+            HStack(spacing: 8) {
+                Button {
+                    library.apply(picture)
+                } label: {
+                    Label(library.actionTitle, systemImage: library.target.icon)
+                }
+                .buttonStyle(PrimaryButton())
+
+                if showNext {
+                    Button { library.showNext() } label: { Image(systemName: "forward.fill") }
+                        .buttonStyle(SecondaryButton())
+                }
+                Button { library.toggleLike(picture) } label: {
+                    Image(systemName: liked ? "heart.fill" : "heart")
+                        .foregroundStyle(liked ? Color.driftwall : .white)
+                }
+                .buttonStyle(SecondaryButton())
+            }
+        }
+        .card(padding: 12)
     }
 }

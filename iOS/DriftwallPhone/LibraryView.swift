@@ -13,20 +13,11 @@ struct LibraryView: View {
     var body: some View {
         NavigationStack {
             ScrollView {
-                VStack(alignment: .leading, spacing: 18) {
-                    HStack(alignment: .lastTextBaseline, spacing: 10) {
-                        Text("\(library.pictures.count)")
-                            .font(.system(size: 52, weight: .bold, design: .rounded))
-                            .foregroundStyle(Color.driftwall)
-                        Text("wallpapers on this phone")
-                            .font(.subheadline)
-                            .foregroundStyle(.secondary)
-                    }
-                    .padding(.leading, 4)
-
-                    Chips(options: [false, true], selection: $heartsOnly,
-                          title: { $0 ? "Hearts" : "All" },
-                          icon: { $0 ? "heart.fill" : "square.grid.2x2" })
+                VStack(alignment: .leading, spacing: 14) {
+                    Text("\(library.pictures.count) on this phone" + (heartsOnly ? " · \(shown.count) hearted" : ""))
+                        .font(.subheadline)
+                        .foregroundStyle(.secondary)
+                        .padding(.leading, 4)
 
                     if shown.isEmpty {
                         ContentUnavailableView(heartsOnly ? "No hearts yet" : "No wallpapers yet",
@@ -46,6 +37,14 @@ struct LibraryView: View {
             }
             .refreshable { await library.sync() }
             .navigationTitle("Library")
+            .toolbar {
+                Button {
+                    heartsOnly.toggle()
+                } label: {
+                    Image(systemName: heartsOnly ? "heart.fill" : "heart")
+                        .foregroundStyle(Color.driftwall)
+                }
+            }
             .navigationDestination(for: StoredPicture.self) { PictureView(picture: $0) }
         }
     }
@@ -77,13 +76,10 @@ struct LibraryView: View {
 
 /// One wallpaper, full size, with the choice of where to set it.
 struct PictureView: View {
-    @EnvironmentObject private var library: PhoneLibrary
     let picture: StoredPicture
 
-    private var liked: Bool { library.pictures.first { $0.id == picture.id }?.liked ?? picture.liked }
-
     var body: some View {
-        VStack(spacing: 16) {
+        VStack(spacing: 12) {
             WallpaperImage(id: picture.id, maxPixel: 1400)
                 .aspectRatio(screenRatio, contentMode: .fit)
                 .clipShape(RoundedRectangle(cornerRadius: 34, style: .continuous))
@@ -91,29 +87,10 @@ struct PictureView: View {
                     .strokeBorder(Color.white.opacity(0.18), lineWidth: 1))
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
 
-            VStack(spacing: 14) {
-                TargetPicker()
-                HStack(spacing: 10) {
-                    Button {
-                        library.apply(picture)
-                    } label: {
-                        Label(library.actionTitle, systemImage: library.target.icon)
-                    }
-                    .buttonStyle(PrimaryButton())
-
-                    Button {
-                        library.toggleLike(picture)
-                    } label: {
-                        Image(systemName: liked ? "heart.fill" : "heart")
-                            .foregroundStyle(liked ? Color.driftwall : .white)
-                    }
-                    .buttonStyle(SecondaryButton())
-                }
-            }
-            .card()
+            ControlDock(picture: picture)
         }
         .padding(.horizontal, 20)
-        .padding(.bottom, 12)
+        .padding(.bottom, 8)
         .navigationTitle("Wallpaper")
         .navigationBarTitleDisplayMode(.inline)
     }
