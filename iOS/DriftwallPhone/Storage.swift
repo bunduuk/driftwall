@@ -94,6 +94,13 @@ enum Storage {
 
     // MARK: Settings
 
+    /// When the shortcut runs by itself (an automation, or from the Shortcuts app) and the app has not picked
+    /// anything, move on to the next picture instead of setting the same one again.
+    static var rotateOnRun: Bool {
+        get { UserDefaults.standard.bool(forKey: "rotateOnRun") }
+        set { UserDefaults.standard.set(newValue, forKey: "rotateOnRun") }
+    }
+
     static var target: WallpaperTarget {
         get { WallpaperTarget(rawValue: UserDefaults.standard.string(forKey: "target") ?? "") ?? .both }
         set { UserDefaults.standard.set(newValue.rawValue, forKey: "target") }

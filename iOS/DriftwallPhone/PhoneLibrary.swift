@@ -206,6 +206,10 @@ final class PhoneLibrary: ObservableObject {
         if let url = URL(string: "shortcuts://") { UIApplication.shared.open(url) }
     }
 
+    @Published var rotateOnRun = Storage.rotateOnRun {
+        didSet { Storage.rotateOnRun = rotateOnRun }
+    }
+
     /// Whether the person has said they added the shortcut. The app cannot see Shortcuts' list.
     @Published var shortcutAdded = UserDefaults.standard.bool(forKey: "shortcutAdded")
 

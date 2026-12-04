@@ -33,10 +33,12 @@ struct GetWallpaperIntent: AppIntent {
     }
 
     func perform() async throws -> some IntentResult & ReturnsValue<IntentFile> {
-        // If the Mac is close, catch up first. If not, the pictures already here are used.
+        // The app picks a wallpaper and then starts this, so that case must be quick: no catching up, no waiting.
+        // Run on its own (an automation), catch up with the Mac at most once an hour, and only briefly.
         let before = Storage.state()
-        if Storage.mac != nil, Date().timeIntervalSince(before.syncedAt ?? .distantPast) > 300 {
-            try? await MacLink.sync(overall: 20, findTimeout: 3)
+        let fromApp = before.pendingApply != nil
+        if !fromApp, Storage.mac != nil, Date().timeIntervalSince(before.syncedAt ?? .distantPast) > 3600 {
+            try? await MacLink.sync(overall: 15, findTimeout: 2)
         }
         let state = Storage.state()
         let list = state.pictures.filter { Storage.data(for: $0.id) != nil }
@@ -48,7 +50,7 @@ struct GetWallpaperIntent: AppIntent {
             // The app already picked one for this phone, so use it rather than moving on.
             picked = chosen
             Storage.update { $0.pendingApply = nil }
-        } else if choice == .next {
+        } else if choice == .next || Storage.rotateOnRun {
             let index = list.firstIndex { $0.id == state.currentID } ?? -1
             picked = list[(index + 1) % list.count]
             Storage.update {
@@ -58,7 +60,8 @@ struct GetWallpaperIntent: AppIntent {
                 if target.pushesToMac { $0.pendingChoice = picked.id }
             }
         }
-        if target.pushesToMac { await MacLink.push() }
+        // From the app, the Mac has already been told.
+        if target.pushesToMac, !fromApp { await MacLink.push() }
 
         // Mac only: give back the picture the phone already has, so the phone's wallpaper stays as it is.
         var give = picked.id
