@@ -13,7 +13,9 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - name: Build the Mac app
-        run: swift build -c release 2>&1 | grep -E "error|warning: (unused|variable|will never)|Compiling|Build complete" | grep -v "^\[" ; exit ${PIPESTATUS[0]}
+        run: |
+          set -o pipefail
+          swift build -c release 2>&1 | grep -E "error:|warning:|Build complete" | sort -u
 
   iphone:
     runs-on: macos-26
