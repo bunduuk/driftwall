@@ -609,7 +609,7 @@ struct LocalModelRow: View {
     private var status: String {
         switch models.state {
         case .missing: return "Not downloaded yet. It needs about 2.5 GB of free space."
-        case .downloading: return "Downloading. Keep Driftwall open until it finishes."
+        case .downloading: return "Downloading. Keep Nivra open until it finishes."
         case .installed: return "Downloaded. Pictures are made on this Mac, then enlarged to 4K."
         case .failed(let message): return message
         }

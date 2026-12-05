@@ -7,10 +7,10 @@ enum MacError: LocalizedError {
 
     var errorDescription: String? {
         switch self {
-        case .notPaired: return "Open Driftwall and scan the code on your Mac first."
-        case .notFound: return "Your Mac was not found. Check that Driftwall is open on it, and that this phone is nearby or on the same Wi-Fi."
-        case .noLocalNetwork: return "Driftwall is not allowed to find your Mac. Turn on Local Network for Driftwall in Settings, Privacy and Security, Local Network."
-        case .noPictures: return "There are no wallpapers on this phone yet. Open Driftwall near your Mac to fetch some."
+        case .notPaired: return "Open Nivra and scan the code on your Mac first."
+        case .notFound: return "Your Mac was not found. Check that Nivra is open on it, and that this phone is nearby or on the same Wi-Fi."
+        case .noLocalNetwork: return "Nivra is not allowed to find your Mac. Turn on Local Network for Nivra in Settings, Privacy and Security, Local Network."
+        case .noPictures: return "There are no wallpapers on this phone yet. Open Nivra near your Mac to fetch some."
         case .denied(let why): return why
         case .failed(let why): return why
         }

@@ -184,7 +184,7 @@ struct MenuView: View {
     private var places: some View {
         VStack(spacing: 12) {
             Button { AppWindows.shared.showMain(.now) } label: {
-                Text("Open Driftwall")
+                Text("Open Nivra")
                     .font(Typo.bodyStrong).foregroundColor(Theme.ink)
                     .frame(maxWidth: .infinity).padding(.vertical, 10)
                     .background(Theme.accent, in: Capsule())
@@ -207,7 +207,7 @@ struct MenuView: View {
             FooterButton(label: { Image(systemName: "folder").font(.system(size: 13, weight: .medium)) },
                          help: "Show files in Finder") { engine.openLibraryFolder() }
             FooterButton(label: { Text("Quit").font(.system(size: 12.5, weight: .medium)) },
-                         help: "Quit Driftwall") { NSApplication.shared.terminate(nil) }
+                         help: "Quit Nivra") { NSApplication.shared.terminate(nil) }
                 .keyboardShortcut("q")
         }
     }
@@ -1382,7 +1382,7 @@ struct LocalPreviewView: View {
                     .tip("Share with your household")
                     Button {
                         if entry.isMine,
-                           !Confirm.ask("Delete this photo?", "It is removed from Driftwall's folder. The original stays where it was.", button: "Delete") {
+                           !Confirm.ask("Delete this photo?", "It is removed from Nivra's folder. The original stays where it was.", button: "Delete") {
                             return
                         }
                         Navigation.shared.collapse()
@@ -1434,7 +1434,7 @@ struct GeneratedPreviewView: View {
                         ai.discard(item)
                     }
                     .buttonStyle(GhostButtonStyle())
-                    .tip("Delete it. Driftwall learns to make fewer like it")
+                    .tip("Delete it. Nivra learns to make fewer like it")
                     Button("Keep") {
                         Navigation.shared.collapse()
                         ai.keep(item)

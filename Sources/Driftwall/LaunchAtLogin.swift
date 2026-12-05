@@ -1,7 +1,7 @@
 import ServiceManagement
 
 enum LaunchAtLogin {
-    /// Only works when running from the packaged Driftwall.app, not `swift run`.
+    /// Only works when running from the packaged Nivra.app, not `swift run`.
     static var isAvailable: Bool {
         Bundle.main.bundleURL.pathExtension == "app"
     }

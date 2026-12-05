@@ -158,7 +158,7 @@ struct CreatePage: View {
                     Text(studio.droppedCount == 0 ? "Nothing added yet" : "\(studio.droppedCount) added this session")
                         .font(Typo.small).foregroundColor(Theme.text2)
                 }
-                Text("You can also drag pictures onto the Driftwall icon in the menu bar, or anywhere in this window.")
+                Text("You can also drag pictures onto the Nivra icon in the menu bar, or anywhere in this window.")
                     .font(Typo.small).foregroundColor(Theme.text3)
                     .textSelection(.enabled)
                     .fixedSize(horizontal: false, vertical: true)

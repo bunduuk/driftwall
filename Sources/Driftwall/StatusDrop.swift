@@ -1,6 +1,6 @@
 import AppKit
 
-/// Lets you drag pictures straight onto the Driftwall icon in the menu bar.
+/// Lets you drag pictures straight onto the Nivra icon in the menu bar.
 /// It sits invisibly on top of the icon: clicks go through to the menu, only drags are caught.
 final class StatusDropView: NSView {
     var onDrop: (([URL]) -> Void)?

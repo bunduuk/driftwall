@@ -5,7 +5,7 @@ import CoreImage.CIFilterBuiltins
 
 // The optional AI enlarger. Real-ESRGAN, converted to Core ML, downloaded once on request.
 // Source: huggingface.co/VincentGOURBIN/RealESRGAN-CoreML (BSD-3-Clause, same licence as Real-ESRGAN).
-// Nothing here is used unless the person switches it on. Without it, Driftwall enlarges as it always did.
+// Nothing here is used unless the person switches it on. Without it, Nivra enlarges as it always did.
 
 enum EnlargeModel: String, CaseIterable, Identifiable {
     case fast, best

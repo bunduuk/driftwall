@@ -110,7 +110,7 @@ enum Sources {
 
     private static func fetch(_ url: URL, key: String? = nil, name: String) async throws -> Data {
         var request = URLRequest(url: url)
-        request.setValue("Driftwall/0.1", forHTTPHeaderField: "User-Agent")
+        request.setValue("Nivra/0.1", forHTTPHeaderField: "User-Agent")
         if let key { request.setValue(key, forHTTPHeaderField: "Authorization") }
         let (data, response) = try await Net.data(for: request, limit: 5_000_000)
         if let http = response as? HTTPURLResponse, http.statusCode != 200 {
@@ -167,7 +167,7 @@ enum Sources {
     }
 
     /// Wikimedia asks apps to say who they are in the User-Agent.
-    private static let commonsAgent = "Driftwall/0.1 (https://github.com/bunduuk/driftwall)"
+    private static let commonsAgent = "Nivra/0.1 (https://github.com/bunduuk/driftwall)"
 
     private static func commons(_ style: Style, _ page: Int) async throws -> [Wallhaven.Item] {
         // Featured pictures first, then ones the community marked as good quality.

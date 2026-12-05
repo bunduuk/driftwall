@@ -14,7 +14,7 @@ struct PairView: View {
                     VStack(alignment: .leading, spacing: 10) {
                         Image(systemName: "wind")
                             .font(.system(size: 44, weight: .semibold))
-                            .foregroundStyle(Color.driftwall)
+                            .foregroundStyle(Color.nivra)
                         Text("Your Mac's wallpapers, cut to fit this iPhone and kept on the phone.")
                             .font(.title3)
                             .foregroundStyle(.secondary)
@@ -36,7 +36,7 @@ struct PairView: View {
                         }
                         .buttonStyle(PrimaryButton())
                         .disabled(library.syncing)
-                        Text("On your Mac, open Driftwall, go to Devices and press Add iPhone.")
+                        Text("On your Mac, open Nivra, go to Devices and press Add iPhone.")
                             .font(.footnote).foregroundStyle(.secondary)
                             .padding(.leading, 6)
                     }
@@ -66,7 +66,7 @@ struct PairView: View {
                 .padding(.horizontal, 20)
                 .padding(.bottom, 24)
             }
-            .navigationTitle("Driftwall")
+            .navigationTitle("Nivra")
             .onAppear { if name.isEmpty { name = library.phoneName } }
             .fullScreenCover(isPresented: $scanning) {
                 NavigationStack {

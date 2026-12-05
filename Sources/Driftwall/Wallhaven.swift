@@ -154,7 +154,7 @@ enum Wallhaven {
         while true {
             await gate.wait()
             var request = URLRequest(url: components.url!)
-            request.setValue("Driftwall/0.1", forHTTPHeaderField: "User-Agent")
+            request.setValue("Nivra/0.1", forHTTPHeaderField: "User-Agent")
             let (data, response) = try await Net.data(for: request, limit: 5_000_000)
             let code = (response as? HTTPURLResponse)?.statusCode ?? 200
             if code == 429 && tries < 2 {
@@ -174,7 +174,7 @@ enum Wallhaven {
         // Already fetched for a preview: no need to download it again.
         if let cached = try? Data(contentsOf: RemoteImageStore.file(for: path)), !cached.isEmpty { return cached }
         var request = URLRequest(url: url)
-        request.setValue(url.host?.contains("wikimedia") == true ? "Driftwall/0.1 (https://github.com/bunduuk/driftwall)" : "Driftwall/0.1", forHTTPHeaderField: "User-Agent")
+        request.setValue(url.host?.contains("wikimedia") == true ? "Nivra/0.1 (https://github.com/bunduuk/driftwall)" : "Nivra/0.1", forHTTPHeaderField: "User-Agent")
         let (data, response) = try await Net.data(for: request)
         if let http = response as? HTTPURLResponse, http.statusCode != 200 {
             throw WallhavenError.badStatus(http.statusCode)
@@ -198,7 +198,7 @@ extension Wallhaven {
         guard Net.isPlainID(id), let url = URL(string: "https://wallhaven.cc/api/v1/w/\(id)") else { return [] }
         await gate.wait()
         var request = URLRequest(url: url)
-        request.setValue("Driftwall/0.1", forHTTPHeaderField: "User-Agent")
+        request.setValue("Nivra/0.1", forHTTPHeaderField: "User-Agent")
         guard let (data, response) = try? await Net.data(for: request, limit: 1_000_000),
               (response as? HTTPURLResponse)?.statusCode == 200,
               let decoded = try? JSONDecoder().decode(TagsResponse.self, from: data) else { return [] }

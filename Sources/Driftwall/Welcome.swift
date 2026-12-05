@@ -1,6 +1,6 @@
 import SwiftUI
 
-/// Shown once, the first time Driftwall opens. Three short steps.
+/// Shown once, the first time Nivra opens. Three short steps.
 struct WelcomeView: View {
     @EnvironmentObject var engine: Engine
     @State private var step = 0
@@ -79,7 +79,7 @@ struct WelcomeView: View {
 
     private var stylesStep: some View {
         VStack(alignment: .leading, spacing: 14) {
-            Text("Welcome to Driftwall").font(Typo.display).tracking(-0.4)
+            Text("Welcome to Nivra").font(Typo.display).tracking(-0.4)
             Text("Fresh 4K wallpapers, changed for you. Tap the kinds you like. You can change this any time in Styles.")
                 .font(Typo.body).foregroundColor(Theme.text2)
             FlowLayout(spacing: 8) {
@@ -143,7 +143,7 @@ struct WelcomeView: View {
                      "Control, Option, Command and N changes the wallpaper. With L it likes the current one.")
                 Divider().overlay(Color.white.opacity(0.08))
                 note("heart", "Hearts teach it",
-                     "A heart keeps a wallpaper forever and shows Driftwall what you like.")
+                     "A heart keeps a wallpaper forever and shows Nivra what you like.")
                 Divider().overlay(Color.white.opacity(0.08))
                 SettingRow(title: "Open at login",
                            detail: LaunchAtLogin.isAvailable ? nil : "Install the app first with build-app.sh") {

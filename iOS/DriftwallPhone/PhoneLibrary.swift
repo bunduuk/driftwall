@@ -25,7 +25,7 @@ final class PhoneLibrary: ObservableObject {
     /// Opened from the QR code scanner.
     func pair(text: String, name: String) async -> Bool {
         guard let code = PairingLink(text: text) else {
-            message = "That is not a Driftwall code. Scan the one shown on your Mac."
+            message = "That is not a Nivra code. Scan the one shown on your Mac."
             return false
         }
         let clean = name.trimmingCharacters(in: .whitespacesAndNewlines)
@@ -106,7 +106,7 @@ final class PhoneLibrary: ObservableObject {
                     notice = "Sent to your Mac"
                 } else {
                     notice = nil
-                    message = "Could not reach your Mac. Open Driftwall there and keep both on the same Wi-Fi, then try again."
+                    message = "Could not reach your Mac. Open Nivra there and keep both on the same Wi-Fi, then try again."
                 }
             }
         }

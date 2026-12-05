@@ -1,9 +1,9 @@
-# Driftwall
+# Nivra
 
 A Mac menu bar app that keeps a fresh library of 4K abstract, geometric and fluid wallpapers, and changes your wallpaper on a timer, when you plug in the charger, or when your Mac wakes.
 
 <p align="center">
-  <img src="assets/screenshots/library.png" width="720" alt="The Driftwall library">
+  <img src="assets/screenshots/library.png" width="720" alt="The Nivra library">
 </p>
 <p align="center">
   <img src="assets/screenshots/styles.png" width="480" alt="Styles page">
@@ -13,15 +13,15 @@ A Mac menu bar app that keeps a fresh library of 4K abstract, geometric and flui
 
 ## Install
 
-1. Download the latest `Driftwall-x.y.z.zip` from [Releases](https://github.com/bunduuk/driftwall/releases).
-2. Unzip it and drag **Driftwall.app** into **Applications**.
-3. Open it. macOS will say it cannot check the app, because Driftwall is not notarised by Apple (that needs a paid developer account). Click **Done**, then go to **System Settings → Privacy & Security**, scroll down and click **Open Anyway** next to Driftwall. You only do this once.
+1. Download the latest `Nivra-x.y.z.zip` from [Releases](https://github.com/bunduuk/driftwall/releases).
+2. Unzip it and drag **Nivra.app** into **Applications**.
+3. Open it. macOS will say it cannot check the app, because Nivra is not notarised by Apple (that needs a paid developer account). Click **Done**, then go to **System Settings → Privacy & Security**, scroll down and click **Open Anyway** next to Nivra. You only do this once.
 
 If macOS still refuses, open Terminal and run:
 
-    xattr -dr com.apple.quarantine /Applications/Driftwall.app
+    xattr -dr com.apple.quarantine /Applications/Nivra.app
 
-Needs macOS 13 or later. Once installed, Driftwall checks GitHub when it opens (and about once a day) and can update itself in one click from its Settings or the Now page. Turn on **Open Driftwall when I log in** in its Settings.
+Needs macOS 13 or later. Once installed, Nivra checks GitHub when it opens (and about once a day) and can update itself in one click from its Settings or the Now page. Turn on **Open Nivra when I log in** in its Settings.
 
 ## What it does
 
@@ -47,7 +47,7 @@ Needs the Xcode command line tools.
     cd driftwall
     ./build-app.sh
 
-This builds Driftwall.app, copies it to Applications and opens it. `./build-app.sh --zip` makes a zip for a release instead.
+This builds Nivra.app, copies it to Applications and opens it. `./build-app.sh --zip` makes a zip for a release instead.
 
 ## Releasing
 
@@ -60,7 +60,7 @@ The app checks this repository's releases for updates (Settings → About and up
 
 ## Licences and credits
 
-Driftwall's code is MIT licensed, see [LICENSE](LICENSE).
+Nivra's code is MIT licensed, see [LICENSE](LICENSE).
 
 Wallpapers belong to their authors and are never stored in this repository. They are downloaded to your Mac from Wallhaven, Pexels and Unsplash (credit the photographers), and Wikimedia Commons (licences vary, each picture links back to its page).
 

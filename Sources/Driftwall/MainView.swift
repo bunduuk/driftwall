@@ -191,7 +191,7 @@ struct Sidebar: View {
                 Image(nsImage: NSApp.applicationIconImage)
                     .resizable()
                     .frame(width: 38, height: 38)
-                Text("Driftwall")
+                Text("Nivra")
                     .font(.system(size: 22, weight: .semibold, design: .serif))
             }
             .padding(.top, 40)
@@ -287,7 +287,7 @@ struct NowPage: View {
             mixCard
             WallStrip(title: "Fresh in your library", entries: recent,
                       icon: "sparkles", emptyTitle: "New wallpapers land here",
-                      emptyDetail: "Driftwall is fetching them. They appear as soon as they are ready.")
+                      emptyDetail: "Nivra is fetching them. They appear as soon as they are ready.")
             WallStrip(title: "Your favourites", entries: favourites,
                       icon: "heart", emptyTitle: "No favourites yet",
                       emptyDetail: "Tap the heart on a wallpaper to keep it forever.")

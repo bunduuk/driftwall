@@ -11,7 +11,7 @@ struct PairedDevice: Codable, Identifiable, Hashable {
     var secret: String?
 }
 
-/// A Mac running Driftwall on the same network right now.
+/// A Mac running Nivra on the same network right now.
 struct NearbyDevice: Identifiable, Hashable {
     let id: String
     let name: String
@@ -189,7 +189,7 @@ final class LocalShare: ObservableObject {
                 "id": Data(id.utf8),
                 "name": Data(engine.settings.deviceName.utf8),
             ])
-            listener.service = NWListener.Service(name: "Driftwall-\(id.prefix(8))", type: "_driftwall._tcp", txtRecord: txt)
+            listener.service = NWListener.Service(name: "Nivra-\(id.prefix(8))", type: "_driftwall._tcp", txtRecord: txt)
             listener.newConnectionHandler = { [weak self] connection in
                 Task { @MainActor in self?.accept(connection) }
             }
@@ -311,7 +311,7 @@ final class LocalShare: ObservableObject {
                 }
             }
             if names.isEmpty {
-                Navigation.shared.showToast("Could not send. Is Driftwall open on the other Mac?")
+                Navigation.shared.showToast("Could not send. Is Nivra open on the other Mac?")
             } else {
                 engine.settings.shareLog.append(ShareRecord(id: shareID, entryID: entry.id, sentAt: Date(), deliveredAt: Date()))
                 engine.settings.shareLog = Array(engine.settings.shareLog.suffix(300))

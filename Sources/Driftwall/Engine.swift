@@ -100,7 +100,7 @@ final class Engine: ObservableObject {
 
     var myPhotoCount: Int { entries.filter { $0.isMine }.count }
 
-    /// Copies photos into Driftwall's folder and adds them to the rotation.
+    /// Copies photos into Nivra's folder and adds them to the rotation.
     @discardableResult
     func importPhotos(_ urls: [URL], kind: String = "mine") -> Int {
         var added = 0

@@ -1,4 +1,4 @@
-"""Draws the Driftwall app icon and writes assets/AppIcon.icns (+ AppIcon.png preview).
+"""Draws the Nivra app icon and writes assets/AppIcon.icns (+ AppIcon.png preview).
 Run: python3 tools/make_icon.py   (needs Pillow and numpy)"""
 import io, struct, numpy as np
 from PIL import Image

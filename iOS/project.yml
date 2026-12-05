@@ -1,4 +1,4 @@
-# Generates the Xcode project for the Driftwall iPhone app. See iOS/README.md.
+# Generates the Xcode project for the Nivra iPhone app. See iOS/README.md.
 #   brew install xcodegen
 #   cd iOS && xcodegen
 name: DriftwallPhone
@@ -27,13 +27,13 @@ targets:
     info:
       path: DriftwallPhone/Info.plist
       properties:
-        CFBundleDisplayName: Driftwall
+        CFBundleDisplayName: Nivra
         CFBundleShortVersionString: $(MARKETING_VERSION)
         CFBundleVersion: $(CURRENT_PROJECT_VERSION)
         UILaunchScreen: {}
         UISupportedInterfaceOrientations: [UIInterfaceOrientationPortrait]
-        NSCameraUsageDescription: Driftwall uses the camera only to scan the code shown on your Mac.
-        NSLocalNetworkUsageDescription: Driftwall talks to your Mac to get wallpapers, over Wi-Fi or when it is nearby.
+        NSCameraUsageDescription: Nivra uses the camera only to scan the code shown on your Mac.
+        NSLocalNetworkUsageDescription: Nivra talks to your Mac to get wallpapers, over Wi-Fi or when it is nearby.
         NSBonjourServices: [_driftwallphone._tcp]
         CFBundleURLTypes:
           - CFBundleURLName: app.driftwall.phone

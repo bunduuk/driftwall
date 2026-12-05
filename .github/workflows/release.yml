@@ -33,5 +33,5 @@ jobs:
           if [ -n "$PREVIOUS" ]; then
             printf '\n**Full list of changes**: https://github.com/%s/compare/%s...%s\n' "$GITHUB_REPOSITORY" "$PREVIOUS" "$GITHUB_REF_NAME" >> notes.md
           fi
-          gh release create "$GITHUB_REF_NAME" "Driftwall-$VERSION.zip" \
-            --title "Driftwall $VERSION" --notes-file notes.md
+          gh release create "$GITHUB_REF_NAME" "Nivra-$VERSION.zip" \
+            --title "Nivra $VERSION" --notes-file notes.md

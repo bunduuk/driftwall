@@ -9,7 +9,7 @@ enum Net {
         var errorDescription: String? {
             switch self {
             case .unsafe: return "Blocked a download that was not over a secure connection"
-            case .tooLarge: return "The download was larger than Driftwall allows"
+            case .tooLarge: return "The download was larger than Nivra allows"
             }
         }
     }

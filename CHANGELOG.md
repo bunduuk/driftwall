@@ -2,8 +2,9 @@
 
 ## 0.1.5
 
-- Devices: iPhone and iPad. Press Add iPhone and scan the code with the new Driftwall iPhone app. Pairing is checked on the Mac (you press Allow), pictures are cut to that phone's exact screen and sent straight to it, encrypted, over Wi-Fi or when it is nearby, with nothing stored in iCloud or sent over the internet. The Devices page lists connected phones, and you can unpair any of them
-- Opening Driftwall no longer changes the wallpaper. It remembers the one on screen, and the timer carries on from when it last changed
+- The app is now called **Nivra** (it was Driftwall). Your library, settings and paired phones carry over. The GitHub page keeps its address for now
+- Devices: iPhone and iPad. Press Add iPhone and scan the code with the new Nivra iPhone app. Pairing is checked on the Mac (you press Allow), pictures are cut to that phone's exact screen and sent straight to it, encrypted, over Wi-Fi or when it is nearby, with nothing stored in iCloud or sent over the internet. The Devices page lists connected phones, and you can unpair any of them
+- Opening Nivra no longer changes the wallpaper. It remembers the one on screen, and the timer carries on from when it last changed
 
 ## 0.1.4
 

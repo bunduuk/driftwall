@@ -106,13 +106,13 @@ struct UpdatesGroup: View {
 
     var body: some View {
         SettingsGroup(title: "About and updates") {
-            SettingRow(title: "Driftwall", detail: installDetail) {
+            SettingRow(title: "Nivra", detail: installDetail) {
                 if case .available(_, let url) = updater.state {
                     if updater.canInstallInPlace {
                         Button("Install and restart") { Task { await updater.install() } }
                             .buttonStyle(PrimaryButtonStyle(compact: true))
                             .disabled(updater.progress != nil)
-                            .tip("Downloads it, replaces Driftwall and opens it again")
+                            .tip("Downloads it, replaces Nivra and opens it again")
                     } else {
                         Button("Download") { NSWorkspace.shared.open(url) }
                             .buttonStyle(PrimaryButtonStyle(compact: true))
@@ -125,7 +125,7 @@ struct UpdatesGroup: View {
                 }
             }
             Divider().overlay(Color.white.opacity(0.08))
-            SettingRow(title: "Check automatically", detail: "When Driftwall opens, then about once a day.") {
+            SettingRow(title: "Check automatically", detail: "When Nivra opens, then about once a day.") {
                 Toggle("", isOn: $engine.settings.autoCheckUpdates)
                     .labelsHidden().toggleStyle(.switch).tint(Theme.orange)
             }
@@ -227,7 +227,7 @@ struct EnlargerGroup: View {
                     .labelsHidden().toggleStyle(.switch).tint(Theme.orange)
                 Button("Remove") { models.remove(choice) }
                     .buttonStyle(GhostButtonStyle())
-                    .tip("Deletes the download. Driftwall goes back to the usual enlarging")
+                    .tip("Deletes the download. Nivra goes back to the usual enlarging")
             }
         }
     }

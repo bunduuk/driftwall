@@ -99,7 +99,7 @@ struct DevicesPage: View {
                     let others = local.nearby
                     let away = engine.settings.pairedDevices.filter { paired in !others.contains { $0.id == paired.id } }
                     if others.isEmpty && away.isEmpty {
-                        Text("No other Mac found yet. Open Driftwall on the other Mac, switch this on there too, and keep both on the same Wi-Fi.")
+                        Text("No other Mac found yet. Open Nivra on the other Mac, switch this on there too, and keep both on the same Wi-Fi.")
                             .font(Typo.small).foregroundColor(Theme.text2)
                             .fixedSize(horizontal: false, vertical: true)
                     }
@@ -158,7 +158,7 @@ struct DevicesPage: View {
     /// Not in a household yet.
     @ViewBuilder
     private var setupHousehold: some View {
-        Text("Share wallpapers with the person you live with. Driftwall looks after a shared folder for you, so there is no account and no server.")
+        Text("Share wallpapers with the person you live with. Nivra looks after a shared folder for you, so there is no account and no server.")
             .font(Typo.body).foregroundColor(Theme.text2)
             .fixedSize(horizontal: false, vertical: true)
 
@@ -166,7 +166,7 @@ struct DevicesPage: View {
             VStack(alignment: .leading, spacing: 10) {
                 Label("Found a household in your iCloud Drive", systemImage: "person.2.fill")
                     .font(Typo.bodyStrong)
-                Text("Someone invited you. Press Join and Driftwall makes your own space in it.")
+                Text("Someone invited you. Press Join and Nivra makes your own space in it.")
                     .font(Typo.small).foregroundColor(Theme.text2)
                 Button("Join household") { household.join(found) }
                     .buttonStyle(PrimaryButtonStyle())
@@ -178,7 +178,7 @@ struct DevicesPage: View {
         } else {
             VStack(alignment: .leading, spacing: 18) {
                 stepGroup("Starting one", [
-                    ("Start the household", "Press Start a household. Driftwall makes the folder in iCloud Drive."),
+                    ("Start the household", "Press Start a household. Nivra makes the folder in iCloud Drive."),
                     ("Invite the other person", "Press Invite. Finder opens with the folder selected: right-click it, choose Share, and invite them with permission to make changes."),
                 ], start: 1)
                 Divider().overlay(Color.white.opacity(0.08))
@@ -233,10 +233,10 @@ struct DevicesPage: View {
                 stepGroup("Invite from Finder", [
                     ("Right-click the folder", "Right-click \(household.folderURL?.lastPathComponent ?? "Driftwall Household") and choose Share."),
                     ("Choose Collaborate", "Under the people options, set it to Only invited people, with permission Can make changes."),
-                    ("Send it", "Pick Messages or Mail and send it to them. They accept it, open Driftwall, and press Join household."),
+                    ("Send it", "Pick Messages or Mail and send it to them. They accept it, open Nivra, and press Join household."),
                 ], start: 1)
             } else {
-                Text("This folder is not in iCloud Drive. Share it with the app it belongs to (for example Dropbox's Share option), then ask them to choose it with Use another folder in Driftwall.")
+                Text("This folder is not in iCloud Drive. Share it with the app it belongs to (for example Dropbox's Share option), then ask them to choose it with Use another folder in Nivra.")
                     .font(Typo.small).foregroundColor(Theme.text2)
                     .fixedSize(horizontal: false, vertical: true)
             }

@@ -48,7 +48,7 @@ struct LibraryView: View {
                 heartsOnly.toggle()
             } label: {
                 Image(systemName: heartsOnly ? "heart.fill" : "heart")
-                    .foregroundStyle(Color.driftwall)
+                    .foregroundStyle(Color.nivra)
             }
         }
     }
@@ -109,13 +109,13 @@ struct LibraryView: View {
                 .clipShape(RoundedRectangle(cornerRadius: 16, style: .continuous))
                 .overlay {
                     RoundedRectangle(cornerRadius: 16, style: .continuous)
-                        .strokeBorder(isCurrent ? Color.driftwall : Color.hairline, lineWidth: isCurrent ? 3 : 1)
+                        .strokeBorder(isCurrent ? Color.nivra : Color.hairline, lineWidth: isCurrent ? 3 : 1)
                 }
                 .overlay(alignment: .topTrailing) {
                     if picture.liked {
                         Image(systemName: "heart.fill")
                             .font(.caption)
-                            .foregroundStyle(Color.driftwall)
+                            .foregroundStyle(Color.nivra)
                             .padding(7)
                     }
                 }

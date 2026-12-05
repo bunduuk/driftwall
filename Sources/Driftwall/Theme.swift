@@ -78,7 +78,7 @@ extension View {
     }
 }
 
-/// Whether Driftwall is on screen and in front. Animations stop when it is not, so a window left
+/// Whether Nivra is on screen and in front. Animations stop when it is not, so a window left
 /// behind other apps costs no CPU or GPU.
 @MainActor
 final class AppActivity: ObservableObject {
@@ -118,7 +118,7 @@ struct FluidBackground: View {
     @ObservedObject private var activity = AppActivity.shared
 
     var body: some View {
-        // Frozen (no drawing at all) whenever Driftwall is not the app you are looking at.
+        // Frozen (no drawing at all) whenever Nivra is not the app you are looking at.
         TimelineView(.animation(minimumInterval: 1.0 / 12.0, paused: !activity.visible)) { context in
             let t = context.date.timeIntervalSinceReferenceDate
             GeometryReader { geo in

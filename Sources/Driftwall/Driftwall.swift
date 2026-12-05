@@ -1,12 +1,12 @@
 import SwiftUI
 
 @main
-struct DriftwallMain: App {
+struct NivraMain: App {
     @NSApplicationDelegateAdaptor(AppDelegate.self) private var delegate
     @StateObject private var engine = Engine.shared
 
     var body: some Scene {
-        MenuBarExtra("Driftwall", systemImage: "water.waves") {
+        MenuBarExtra("Nivra", systemImage: "water.waves") {
             MenuView().environmentObject(engine)
         }
         .menuBarExtraStyle(.window)
@@ -38,7 +38,7 @@ final class AppWindows {
 
     func showMain(_ page: Page? = nil) {
         if let page { Navigation.shared.page = page }
-        present("main", title: "Driftwall", size: NSSize(width: 1120, height: 740),
+        present("main", title: "Nivra", size: NSSize(width: 1120, height: 740),
                 minSize: NSSize(width: 980, height: 640)) {
             MainView().environmentObject(Engine.shared)
         }
@@ -95,7 +95,7 @@ final class AppWindows {
     }
 
     /// A closed window gives up its whole view tree, so nothing keeps drawing or holding pictures
-    /// while Driftwall sits in the menu bar. It is rebuilt the next time you open it.
+    /// while Nivra sits in the menu bar. It is rebuilt the next time you open it.
     private func release(_ window: NSWindow) {
         guard let id = windows.first(where: { $0.value === window })?.key else { return }
         windows[id] = nil
@@ -115,11 +115,11 @@ final class AppWindows {
 
 final class AppDelegate: NSObject, NSApplicationDelegate {
     func applicationWillFinishLaunching(_ notification: Notification) {
-        // Only one Driftwall at a time: the newest one wins, older copies
+        // Only one Nivra at a time: the newest one wins, older copies
         // (for example one started with `swift run`) are asked to quit.
         let me = ProcessInfo.processInfo.processIdentifier
         for app in NSWorkspace.shared.runningApplications
-        where app.processIdentifier != me && app.executableURL?.lastPathComponent == "Driftwall" {
+        where app.processIdentifier != me && ["Nivra", "Driftwall"].contains(app.executableURL?.lastPathComponent) {
             app.terminate()
         }
     }
@@ -147,7 +147,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     // Closing windows must not quit the app; only Quit in the menu does.
     func applicationShouldTerminateAfterLastWindowClosed(_ sender: NSApplication) -> Bool { false }
 
-    // Clicking Driftwall in Applications while it is already running.
+    // Clicking Nivra in Applications while it is already running.
     func applicationShouldHandleReopen(_ sender: NSApplication, hasVisibleWindows flag: Bool) -> Bool {
         Task { @MainActor in AppWindows.shared.showMain() }
         return true

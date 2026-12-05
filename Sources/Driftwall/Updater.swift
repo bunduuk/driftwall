@@ -12,7 +12,7 @@ private struct GitHubRelease: Decodable {
 }
 
 /// Checks the GitHub releases of the project for a newer version, and can install it in one click:
-/// it downloads the release zip, checks it is really Driftwall and newer, swaps the app and reopens it.
+/// it downloads the release zip, checks it is really Nivra and newer, swaps the app and reopens it.
 @MainActor
 final class Updater: ObservableObject {
     static let shared = Updater()
@@ -79,7 +79,7 @@ final class Updater: ObservableObject {
         guard let url = URL(string: "https://api.github.com/repos/\(Self.repo)/releases/latest") else { return }
         var request = URLRequest(url: url)
         request.setValue("application/vnd.github+json", forHTTPHeaderField: "Accept")
-        request.setValue("Driftwall/\(currentVersion)", forHTTPHeaderField: "User-Agent")
+        request.setValue("Nivra/\(currentVersion)", forHTTPHeaderField: "User-Agent")
         request.timeoutInterval = 15
         do {
             let (data, response) = try await Net.data(for: request, limit: 2_000_000)
@@ -103,7 +103,7 @@ final class Updater: ObservableObject {
                 zipURL = trusted(zip)
                 let link = zipURL ?? trusted(release.html_url) ?? URL(string: "https://github.com/\(Self.repo)/releases")!
                 state = .available(version: remote, url: link)
-                if !manual, before != state { Navigation.shared.showToast("Driftwall \(remote) is available. Open Settings to install it.") }
+                if !manual, before != state { Navigation.shared.showToast("Nivra \(remote) is available. Open Settings to install it.") }
             } else {
                 zipURL = nil
                 state = .upToDate
@@ -130,16 +130,16 @@ final class Updater: ObservableObject {
         guard canInstallInPlace, let zip = zipURL else {
             // Cannot swap in place (for example it runs from Downloads): open the download instead.
             NSWorkspace.shared.open(page)
-            installError = "Move Driftwall into your Applications folder first, then update again. The download page is open."
+            installError = "Move Nivra into your Applications folder first, then update again. The download page is open."
             return
         }
         installError = nil
-        progress = "Downloading Driftwall \(version)..."
-        let work = FileManager.default.temporaryDirectory.appendingPathComponent("DriftwallUpdate-\(UUID().uuidString)")
+        progress = "Downloading Nivra \(version)..."
+        let work = FileManager.default.temporaryDirectory.appendingPathComponent("NivraUpdate-\(UUID().uuidString)")
         do {
             try FileManager.default.createDirectory(at: work, withIntermediateDirectories: true)
             var request = URLRequest(url: zip)
-            request.setValue("Driftwall/\(currentVersion)", forHTTPHeaderField: "User-Agent")
+            request.setValue("Nivra/\(currentVersion)", forHTTPHeaderField: "User-Agent")
             request.timeoutInterval = 120
             let (data, response) = try await Net.data(for: request, limit: 150_000_000)
             guard (response as? HTTPURLResponse)?.statusCode == 200, data.count > 100_000 else { throw UpdateError.download }
@@ -151,7 +151,8 @@ final class Updater: ObservableObject {
             let wantedID = Bundle.main.bundleIdentifier ?? "app.driftwall.mac"
             let verdict = await Task.detached(priority: .userInitiated) { () -> UpdateError? in
                 guard Self.run("/usr/bin/ditto", ["-x", "-k", zipFile.path, extracted.path]) == 0 else { return .unpack }
-                let app = extracted.appendingPathComponent("Driftwall.app")
+                let app = ["Nivra.app", "Driftwall.app"].map { extracted.appendingPathComponent($0) }
+                    .first { FileManager.default.fileExists(atPath: $0.path) } ?? extracted.appendingPathComponent("Nivra.app")
                 guard let bundle = Bundle(url: app), bundle.bundleIdentifier == wantedID,
                       let found = bundle.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String,
                       found == version else { return .wrongApp }
@@ -164,7 +165,7 @@ final class Updater: ObservableObject {
             let script = work.appendingPathComponent("swap.sh")
             let text = """
             #!/bin/sh
-            # Waits for Driftwall to quit, swaps in the new copy (keeping the old one until it works), reopens it.
+            # Waits for Nivra to quit, swaps in the new copy (keeping the old one until it works), reopens it.
             while kill -0 "$1" 2>/dev/null; do sleep 0.3; done
             OLD="$2"; NEW="$3"; BAK="$OLD.previous"
             rm -rf "$BAK"
@@ -178,11 +179,13 @@ final class Updater: ObservableObject {
             try text.write(to: script, atomically: true, encoding: .utf8)
             try FileManager.default.setAttributes([.posixPermissions: 0o755], ofItemAtPath: script.path)
 
+            let newApp = ["Nivra.app", "Driftwall.app"].map { extracted.appendingPathComponent($0) }
+                .first { FileManager.default.fileExists(atPath: $0.path) } ?? extracted.appendingPathComponent("Nivra.app")
             let helper = Process()
             helper.executableURL = URL(fileURLWithPath: "/bin/sh")
             helper.arguments = [script.path, String(ProcessInfo.processInfo.processIdentifier),
                                 Bundle.main.bundleURL.path,
-                                extracted.appendingPathComponent("Driftwall.app").path, work.path]
+                                newApp.path, work.path]
             helper.standardInput = FileHandle.nullDevice
             helper.standardOutput = FileHandle.nullDevice
             helper.standardError = FileHandle.nullDevice
@@ -201,7 +204,7 @@ final class Updater: ObservableObject {
             switch self {
             case .download: return "The download did not finish. Try again."
             case .unpack: return "The download could not be unpacked."
-            case .wrongApp: return "The download was not the expected version of Driftwall, so it was not installed."
+            case .wrongApp: return "The download was not the expected version of Nivra, so it was not installed."
             case .signature: return "The download failed its integrity check, so it was not installed."
             }
         }
@@ -247,7 +250,7 @@ struct UpdateBanner: View {
                     } else if updater.canInstallInPlace {
                         Button("Install and restart") { Task { await updater.install() } }
                             .buttonStyle(PrimaryButtonStyle(compact: true))
-                            .tip("Downloads it, replaces Driftwall and opens it again")
+                            .tip("Downloads it, replaces Nivra and opens it again")
                     } else {
                         Button("Download") { NSWorkspace.shared.open(url) }
                             .buttonStyle(PrimaryButtonStyle(compact: true))

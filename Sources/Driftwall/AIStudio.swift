@@ -159,7 +159,7 @@ enum AIProvider {
         // The free service allows pictures up to about 768 x 768 in area: 1024 x 576 is the widest 16:9.
         let url = URL(string: "https://image.pollinations.ai/prompt/\(encoded)?width=1024&height=576&model=flux&nologo=true&safe=true&seed=\(Int.random(in: 1...9_999_999))")!
         var request = URLRequest(url: url)
-        request.setValue("Driftwall/0.1", forHTTPHeaderField: "User-Agent")
+        request.setValue("Nivra/0.1", forHTTPHeaderField: "User-Agent")
         let (data, response) = try await session.data(for: request)
         try check(response, data, name: "Pollinations")
         return data
@@ -762,7 +762,7 @@ struct AIRow: View {
             Spacer()
             Button("Bin") { ai.discard(item) }
                 .buttonStyle(GhostButtonStyle())
-                .tip("Delete it. Driftwall learns to make fewer like it")
+                .tip("Delete it. Nivra learns to make fewer like it")
             Button("Keep") { ai.keep(item) }
                 .buttonStyle(PrimaryButtonStyle(compact: true))
                 .tip("Add it to your library")

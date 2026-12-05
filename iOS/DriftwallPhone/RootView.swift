@@ -63,7 +63,7 @@ struct PrimaryButton: ButtonStyle {
             .foregroundStyle(.black)
             .frame(maxWidth: .infinity)
             .padding(.vertical, 11)
-            .background(Color.driftwall, in: Capsule())
+            .background(Color.nivra, in: Capsule())
             .opacity(configuration.isPressed ? 0.8 : 1)
     }
 }
@@ -103,7 +103,7 @@ struct Chips<T: Hashable>: View {
                     .frame(maxWidth: .infinity)
                     .padding(.vertical, 8)
                     .foregroundStyle(on ? Color.black : Color.white.opacity(0.85))
-                    .background(on ? Color.driftwall : Color.clear, in: Capsule())
+                    .background(on ? Color.nivra : Color.clear, in: Capsule())
                 }
                 .buttonStyle(.plain)
             }
@@ -212,7 +212,7 @@ struct ControlDock: View {
                 }
                 Button { library.toggleLike(picture) } label: {
                     Image(systemName: liked ? "heart.fill" : "heart")
-                        .foregroundStyle(liked ? Color.driftwall : .white)
+                        .foregroundStyle(liked ? Color.nivra : .white)
                 }
                 .buttonStyle(SecondaryButton())
             }

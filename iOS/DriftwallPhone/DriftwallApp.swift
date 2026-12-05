@@ -1,7 +1,7 @@
 import SwiftUI
 
 @main
-struct DriftwallApp: App {
+struct NivraApp: App {
     @StateObject private var library = PhoneLibrary()
 
     var body: some Scene {
@@ -9,11 +9,11 @@ struct DriftwallApp: App {
             RootView()
                 .environmentObject(library)
                 .preferredColorScheme(.dark)
-                .tint(.driftwall)
+                .tint(.nivra)
         }
     }
 }
 
 extension Color {
-    static let driftwall = Color(red: 1.0, green: 0.55, blue: 0.25)
+    static let nivra = Color(red: 1.0, green: 0.55, blue: 0.25)
 }

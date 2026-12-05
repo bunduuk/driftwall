@@ -209,13 +209,13 @@ struct LibraryPage: View {
                 switch filter {
                 case .mine:
                     EmptyState(icon: "photo.badge.plus", title: "No photos of your own yet",
-                               detail: "Add photos. Driftwall copies them into its folder and mixes them in.")
+                               detail: "Add photos. Nivra copies them into its folder and mixes them in.")
                 case .liked:
                     EmptyState(icon: "heart", title: "Nothing liked yet",
                                detail: "Tap the heart on a wallpaper you love.")
                 case .all:
                     EmptyState(icon: "photo.on.rectangle.angled", title: "No wallpapers yet",
-                               detail: "Wallpapers appear here as Driftwall downloads them.")
+                               detail: "Wallpapers appear here as Nivra downloads them.")
                 }
             } else {
                 LazyVGrid(columns: [GridItem(.adaptive(minimum: 220), spacing: 16)], spacing: 16) {
@@ -257,7 +257,7 @@ struct LibraryPage: View {
         panel.allowedContentTypes = [.image]
         panel.allowsMultipleSelection = true
         panel.canChooseDirectories = false
-        panel.message = "Choose photos to add to Driftwall"
+        panel.message = "Choose photos to add to Nivra"
         if panel.runModal() == .OK {
             engine.importPhotos(panel.urls)
             nav.libraryFilter = .mine
@@ -286,7 +286,7 @@ struct LibraryPage: View {
     private func deleteSelected() {
         let count = selected.count
         guard Confirm.ask("Delete \(count) photo\(count == 1 ? "" : "s")?",
-                          "They are removed from Driftwall's folder. The originals stay where they were.",
+                          "They are removed from Nivra's folder. The originals stay where they were.",
                           button: "Delete") else { return }
         engine.deletePhotos(ids: selected)
         selected = []
@@ -417,7 +417,7 @@ struct WallTile: View {
 
     private func remove() {
         if entry.isMine,
-           !Confirm.ask("Delete this photo?", "It is removed from Driftwall's folder. The original stays where it was.", button: "Delete") {
+           !Confirm.ask("Delete this photo?", "It is removed from Nivra's folder. The original stays where it was.", button: "Delete") {
             return
         }
         engine.removeFromLibrary(entry)

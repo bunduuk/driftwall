@@ -28,7 +28,7 @@ struct PairRequest: Identifiable, Equatable {
     let height: Int
 }
 
-/// Talks to the Driftwall iPhone app. Nothing is listening until you press Add iPhone, and it stops again
+/// Talks to the Nivra iPhone app. Nothing is listening until you press Add iPhone, and it stops again
 /// when no phone is paired. Pictures go straight to the phone, encrypted, and are kept on the phone: nothing
 /// is put in iCloud or sent over the internet.
 @MainActor
@@ -416,7 +416,7 @@ struct PhonesCard: View {
             SectionTitle(text: "iPhone and iPad")
             VStack(alignment: .leading, spacing: 14) {
                 if link.phones.isEmpty {
-                    SettingsNote(text: "Connect the Driftwall app on your iPhone. Press Add iPhone, then scan the code with the app. Wallpapers are cut to fit that phone's screen and stored on the phone.",
+                    SettingsNote(text: "Connect the Nivra app on your iPhone. Press Add iPhone, then scan the code with the app. Wallpapers are cut to fit that phone's screen and stored on the phone.",
                                  icon: "iphone")
                 } else {
                     ForEach(Array(link.phones.enumerated()), id: \.element.id) { index, phone in
@@ -487,7 +487,7 @@ struct AddPhoneSheet: View {
                     .frame(width: 210, height: 210)
                     .padding(14).background(Color.white, in: RoundedRectangle(cornerRadius: 16, style: .continuous))
                 VStack(alignment: .leading, spacing: 6) {
-                    Text("1. Open Driftwall on your iPhone.").font(Typo.body)
+                    Text("1. Open Nivra on your iPhone.").font(Typo.body)
                     Text("2. Press Scan the code and point the camera here.").font(Typo.body)
                     Text("3. Come back here and press Allow.").font(Typo.body)
                 }

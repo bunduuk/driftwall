@@ -3,6 +3,7 @@
 *.xcodeproj
 .DS_Store
 Driftwall.app
+Nivra.app
 *.zip
 spike.sh
 iOS/Local.xcconfig

@@ -58,7 +58,7 @@ struct HomeView: View {
         HStack(alignment: .top, spacing: 10) {
             VStack(alignment: .leading, spacing: 3) {
                 HStack(spacing: 7) {
-                    Circle().fill(Color.driftwall).frame(width: 6, height: 6)
+                    Circle().fill(Color.nivra).frame(width: 6, height: 6)
                     Text(caption).font(.footnote.weight(.medium)).lineLimit(1)
                 }
                 SyncLine()
@@ -93,7 +93,7 @@ struct ShortcutBanner: View {
 
     var body: some View {
         HStack(spacing: 10) {
-            Image(systemName: "wand.and.stars").foregroundStyle(Color.driftwall)
+            Image(systemName: "wand.and.stars").foregroundStyle(Color.nivra)
             Text("Add the shortcut to set wallpapers on this phone")
                 .font(.footnote)
                 .foregroundStyle(.white.opacity(0.85))
@@ -101,7 +101,7 @@ struct ShortcutBanner: View {
             Spacer(minLength: 4)
             Button("Add") { library.installShortcut() }
                 .font(.subheadline.weight(.semibold))
-                .foregroundStyle(Color.driftwall)
+                .foregroundStyle(Color.nivra)
             Button("Done") { library.markShortcutAdded(true) }
                 .font(.subheadline)
                 .foregroundStyle(.white.opacity(0.7))

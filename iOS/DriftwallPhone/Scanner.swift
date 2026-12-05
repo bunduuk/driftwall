@@ -1,7 +1,7 @@
 import SwiftUI
 import AVFoundation
 
-/// A camera view that reads one Driftwall QR code and hands back its text.
+/// A camera view that reads one Nivra QR code and hands back its text.
 struct CodeScanner: UIViewControllerRepresentable {
     let onCode: (String) -> Void
 
@@ -54,7 +54,7 @@ final class ScannerController: UIViewController, AVCaptureMetadataOutputObjectsD
 
     private func showDenied() {
         let label = UILabel()
-        label.text = "Driftwall needs the camera to scan the code. Turn it on in Settings, Privacy and Security, Camera."
+        label.text = "Nivra needs the camera to scan the code. Turn it on in Settings, Privacy and Security, Camera."
         label.textColor = .white
         label.numberOfLines = 0
         label.textAlignment = .center

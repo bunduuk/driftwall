@@ -70,7 +70,7 @@ struct SettingsView: View {
                     Text("Change it by itself").font(.subheadline.weight(.semibold))
                     Toggle("Move to the next wallpaper each time it runs by itself", isOn: $library.rotateOnRun)
                         .font(.subheadline)
-                    Text("In Shortcuts tap Automation, then +. Choose a trigger such as Time of Day or Charger. Add Run Shortcut, pick Driftwall, then turn off Ask Before Running. The wallpaper changes in the background without opening Driftwall. Apple does not allow an app to set the automation up for you.")
+                    Text("In Shortcuts tap Automation, then +. Choose a trigger such as Time of Day or Charger. Add Run Shortcut, pick Nivra, then turn off Ask Before Running. The wallpaper changes in the background without opening Nivra. Apple does not allow an app to set the automation up for you.")
                         .font(.footnote).foregroundStyle(.secondary)
                 }
                 .card()

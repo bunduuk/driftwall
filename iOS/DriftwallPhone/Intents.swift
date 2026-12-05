@@ -13,15 +13,15 @@ enum WallpaperChoice: String, AppEnum {
 }
 
 struct NoWallpaper: Error, CustomLocalizedStringResourceConvertible {
-    var localizedStringResource: LocalizedStringResource { "There are no wallpapers on this phone yet. Open Driftwall near your Mac to fetch some." }
+    var localizedStringResource: LocalizedStringResource { "There are no wallpapers on this phone yet. Open Nivra near your Mac to fetch some." }
 }
 
 /// Hands Shortcuts a picture already on the phone, cut to its screen. Shortcuts' own Set Wallpaper action then
 /// sets it, because iPhone apps are not allowed to set the wallpaper themselves.
 struct GetWallpaperIntent: AppIntent {
-    static var title: LocalizedStringResource = "Get Driftwall Wallpaper"
+    static var title: LocalizedStringResource = "Get Nivra Wallpaper"
     static var description = IntentDescription(
-        "Gives a Driftwall wallpaper that fits this iPhone. Put Set Wallpaper after it.",
+        "Gives a Nivra wallpaper that fits this iPhone. Put Set Wallpaper after it.",
         categoryName: "Wallpaper")
     static var openAppWhenRun = false
 
@@ -29,7 +29,7 @@ struct GetWallpaperIntent: AppIntent {
     var choice: WallpaperChoice
 
     static var parameterSummary: some ParameterSummary {
-        Summary("Get \(\.$choice) from Driftwall")
+        Summary("Get \(\.$choice) from Nivra")
     }
 
     func perform() async throws -> some IntentResult & ReturnsValue<IntentFile> {
@@ -75,7 +75,7 @@ struct GetWallpaperIntent: AppIntent {
     }
 }
 
-struct DriftwallShortcuts: AppShortcutsProvider {
+struct NivraShortcuts: AppShortcutsProvider {
     static var appShortcuts: [AppShortcut] {
         AppShortcut(intent: GetWallpaperIntent(),
                     phrases: ["Get a wallpaper from \(.applicationName)"],

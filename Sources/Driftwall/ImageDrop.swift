@@ -41,7 +41,7 @@ enum ImageDrop {
         panel.allowsMultipleSelection = true
         panel.canChooseDirectories = false
         panel.allowedContentTypes = [.image]
-        panel.message = "Choose pictures to add to Driftwall"
+        panel.message = "Choose pictures to add to Nivra"
         if panel.runModal() == .OK { done(add(panel.urls)) }
     }
 

@@ -48,7 +48,7 @@ struct MemberInfo: Codable {
     let joinedAt: Date
 }
 
-/// Sharing between Macs without any server. Driftwall looks after one folder:
+/// Sharing between Macs without any server. Nivra looks after one folder:
 ///
 ///     Driftwall Household/
 ///         household.json
@@ -74,7 +74,7 @@ final class Household: NSObject, ObservableObject, UNUserNotificationCenterDeleg
     @Published var showInviteHelp = false             // the steps for sharing the folder from Finder
 
     private var timer: Timer?
-    /// Wakes Driftwall when files arrive in the household folder, so it never has to keep checking.
+    /// Wakes Nivra when files arrive in the household folder, so it never has to keep checking.
     private lazy var watcher = FolderWatcher { [weak self] in
         Task { @MainActor in self?.scan() }
     }
@@ -211,7 +211,7 @@ final class Household: NSObject, ObservableObject, UNUserNotificationCenterDeleg
         try? fm.removeItem(at: memberDir(root, engine.settings.deviceID))
         let left = (try? fm.contentsOfDirectory(atPath: membersDir(root).path))?.filter { !$0.hasPrefix(".") } ?? []
         if left.isEmpty {
-            // Only Driftwall's own files are removed. The folder itself goes only if nothing else is in it,
+            // Only Nivra's own files are removed. The folder itself goes only if nothing else is in it,
             // so choosing a folder like your Dropbox can never delete your other files.
             try? fm.removeItem(at: membersDir(root))
             try? fm.removeItem(at: root.appendingPathComponent("household.json"))

@@ -26,7 +26,7 @@ struct AppleCard: View {
                         note("Needs macOS 15.2 or newer.")
                     }
                     #else
-                    note("This build of Driftwall was made without Apple's Image Playground.")
+                    note("This build of Nivra was made without Apple's Image Playground.")
                     #endif
                 }
 Divider().overlay(Color.white.opacity(0.08))
