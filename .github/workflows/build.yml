@@ -16,6 +16,14 @@ jobs:
         run: |
           set -o pipefail
           swift build -c release 2>&1 | grep -E "error:|warning:|Build complete" | sort -u
+      - name: Package Nivra.app
+        run: ./build-app.sh --zip
+      - name: Keep the app for a week
+        uses: actions/upload-artifact@v4
+        with:
+          name: Nivra-app
+          path: Nivra-*.zip
+          retention-days: 7
 
   iphone:
     runs-on: macos-26
