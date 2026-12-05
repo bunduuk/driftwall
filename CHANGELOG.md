@@ -2,9 +2,26 @@
 
 ## 0.1.5
 
-- The app is now called **Nivra** (it was Driftwall). Your library, settings and paired phones carry over. The GitHub page keeps its address for now
-- Devices: iPhone and iPad. Press Add iPhone and scan the code with the new Nivra iPhone app. Pairing is checked on the Mac (you press Allow), pictures are cut to that phone's exact screen and sent straight to it, encrypted, over Wi-Fi or when it is nearby, with nothing stored in iCloud or sent over the internet. The Devices page lists connected phones, and you can unpair any of them
+Driftwall is now **Nivra**, and it comes with an iPhone app.
+
+### New name
+- The app, its folder, its settings and this GitHub page are now called Nivra (the old github.com/bunduuk/driftwall address still redirects here)
+- **Updating from Driftwall 0.1.4:** download Nivra-0.1.5.zip below and put Nivra.app in Applications. The built-in updater in 0.1.4 cannot install it, because the app's identity changed with the name. Quit Driftwall and delete it once Nivra is open
+- The first time Nivra opens it moves your library, settings, API keys and household across from Driftwall, and sets your current wallpaper again from the new folder
+- Turn **Open Nivra when I log in** back on in Settings if you use it
+- iPhones need pairing again (the pairing keys changed with the name)
+- Households shared before the rename keep working
+
+### iPhone
+- Devices: press Add iPhone and scan the code with the new Nivra iPhone app. Pairing is checked on the Mac (you press Allow), pictures are cut to that phone's exact screen and sent straight to it, encrypted, over Wi-Fi or when it is nearby, with nothing stored in iCloud or sent over the internet. The Devices page lists connected phones, and you can unpair any of them
+- The phone shows your wallpaper full screen, with Phone, Mac or Both and a Set button on top. Tapping a picture in the library puts it on the home screen straight away
+- Setting the phone's wallpaper uses a small Shortcuts shortcut called Nivra; Settings shows how to make it in four steps, and how to have it change by itself with an automation
+- Faster setting: the shortcut no longer waits to catch up with the Mac when the app starts it, and no longer reads every stored picture just to check they are there
+
+### Mac
 - Opening Nivra no longer changes the wallpaper. It remembers the one on screen, and the timer carries on from when it last changed
+- Downloaded wallpapers are saved off the main thread, so windows stay smooth while the library fills
+- Every change is now built for both Mac and iPhone on GitHub before it is released
 
 ## 0.1.4
 
