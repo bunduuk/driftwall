@@ -806,7 +806,9 @@ final class Engine: ObservableObject {
         let data = try await Wallhaven.download(item.path)
         let ext = Net.safeExtension(URL(string: item.path)?.pathExtension ?? "jpg")
         var fileURL = Store.images.appendingPathComponent("\(item.id).\(ext)")
-        try data.write(to: fileURL, options: .atomic)
+        // A 4K picture is several MB: write it off the main thread so the windows never stall.
+        let target = fileURL
+        try await Task.detached(priority: .utility) { try data.write(to: target, options: .atomic) }.value
 
         guard var size = Images.pixelSize(fileURL) else {
             try? FileManager.default.removeItem(at: fileURL)

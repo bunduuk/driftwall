@@ -147,13 +147,14 @@ enum Wallhaven {
         if let colour = colors ?? style.colour { items.append(URLQueryItem(name: "colors", value: colour)) }
         components.queryItems = items
 
-        let key = components.url!.absoluteString
+        guard let searchURL = components.url else { return [] }
+        let key = searchURL.absoluteString
         if let hit = await gate.cached(key) { return hit }
 
         var tries = 0
         while true {
             await gate.wait()
-            var request = URLRequest(url: components.url!)
+            var request = URLRequest(url: searchURL)
             request.setValue("Nivra/0.1", forHTTPHeaderField: "User-Agent")
             let (data, response) = try await Net.data(for: request, limit: 5_000_000)
             let code = (response as? HTTPURLResponse)?.statusCode ?? 200
