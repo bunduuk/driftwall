@@ -1,0 +1,31 @@
+# Builds the Mac app and the iPhone app on every push, so a change that does not compile shows up straight away.
+name: Build
+
+on:
+  push:
+    branches: ["**"]
+  pull_request:
+  workflow_dispatch:
+
+jobs:
+  mac:
+    runs-on: macos-26
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build the Mac app
+        run: swift build -c release 2>&1 | grep -E "error|warning: (unused|variable|will never)|Compiling|Build complete" | grep -v "^\[" ; exit ${PIPESTATUS[0]}
+
+  iphone:
+    runs-on: macos-26
+    steps:
+      - uses: actions/checkout@v4
+      - name: Make the Xcode project
+        run: brew install xcodegen && cd iOS && xcodegen
+      - name: Build the iPhone app (unsigned)
+        run: |
+          cd iOS
+          PROJECT=$(ls -d *.xcodeproj | head -1)
+          SCHEME=$(xcodebuild -list -json -project "$PROJECT" | python3 -c 'import json,sys; print(json.load(sys.stdin)["project"]["schemes"][0])')
+          set -o pipefail
+          xcodebuild -project "$PROJECT" -scheme "$SCHEME" -destination 'generic/platform=iOS' \
+            CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO build 2>&1 | grep -E "error:|warning:|BUILD (SUCCEEDED|FAILED)" | sort -u
