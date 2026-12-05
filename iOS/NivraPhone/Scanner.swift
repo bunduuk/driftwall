@@ -74,7 +74,7 @@ final class ScannerController: UIViewController, AVCaptureMetadataOutputObjectsD
 
     func metadataOutput(_ output: AVCaptureMetadataOutput, didOutput objects: [AVMetadataObject], from connection: AVCaptureConnection) {
         guard !finished, let code = objects.first as? AVMetadataMachineReadableCodeObject,
-              let text = code.stringValue, text.hasPrefix("driftwall://") else { return }
+              let text = code.stringValue, text.hasPrefix("nivra://") else { return }
         finished = true
         UINotificationFeedbackGenerator().notificationOccurred(.success)
         session.stopRunning()

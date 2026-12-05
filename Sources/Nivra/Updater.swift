@@ -18,7 +18,7 @@ final class Updater: ObservableObject {
     static let shared = Updater()
 
     /// owner/name of the GitHub repository. Change this if the repository is renamed.
-    static let repo = "bunduuk/driftwall"
+    static let repo = "bunduuk/nivra"
 
     enum State: Equatable {
         case idle
@@ -148,11 +148,10 @@ final class Updater: ObservableObject {
 
             progress = "Checking the download..."
             let extracted = work.appendingPathComponent("new")
-            let wantedID = Bundle.main.bundleIdentifier ?? "app.driftwall.mac"
+            let wantedID = Bundle.main.bundleIdentifier ?? "app.nivra.mac"
             let verdict = await Task.detached(priority: .userInitiated) { () -> UpdateError? in
                 guard Self.run("/usr/bin/ditto", ["-x", "-k", zipFile.path, extracted.path]) == 0 else { return .unpack }
-                let app = ["Nivra.app", "Driftwall.app"].map { extracted.appendingPathComponent($0) }
-                    .first { FileManager.default.fileExists(atPath: $0.path) } ?? extracted.appendingPathComponent("Nivra.app")
+                let app = extracted.appendingPathComponent("Nivra.app")
                 guard let bundle = Bundle(url: app), bundle.bundleIdentifier == wantedID,
                       let found = bundle.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String,
                       found == version else { return .wrongApp }
@@ -179,8 +178,7 @@ final class Updater: ObservableObject {
             try text.write(to: script, atomically: true, encoding: .utf8)
             try FileManager.default.setAttributes([.posixPermissions: 0o755], ofItemAtPath: script.path)
 
-            let newApp = ["Nivra.app", "Driftwall.app"].map { extracted.appendingPathComponent($0) }
-                .first { FileManager.default.fileExists(atPath: $0.path) } ?? extracted.appendingPathComponent("Nivra.app")
+            let newApp = extracted.appendingPathComponent("Nivra.app")
             let helper = Process()
             helper.executableURL = URL(fileURLWithPath: "/bin/sh")
             helper.arguments = [script.path, String(ProcessInfo.processInfo.processIdentifier),

@@ -297,10 +297,18 @@ struct LibraryEntry: Codable, Identifiable {
 }
 
 enum Store {
+    /// True when this run moved the library across from the folder the app used before its rename.
+    private(set) static var movedFromOldName = false
+
     static let root: URL = {
-        let base = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
-        let dir = base.appendingPathComponent("Driftwall")
-        try? FileManager.default.createDirectory(at: dir.appendingPathComponent("images"), withIntermediateDirectories: true)
+        let fm = FileManager.default
+        let base = fm.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
+        let dir = base.appendingPathComponent("Nivra")
+        let old = base.appendingPathComponent(Migration.oldName)
+        if !fm.fileExists(atPath: dir.path), fm.fileExists(atPath: old.path), (try? fm.moveItem(at: old, to: dir)) != nil {
+            Store.movedFromOldName = true
+        }
+        try? fm.createDirectory(at: dir.appendingPathComponent("images"), withIntermediateDirectories: true)
         return dir
     }()
 
@@ -323,7 +331,7 @@ enum Store {
         }
     }
 
-    private static let writer = DispatchQueue(label: "driftwall.store", qos: .utility)
+    private static let writer = DispatchQueue(label: "nivra.store", qos: .utility)
     private static var pending: [String: () -> Data?] = [:]
     private static var scheduled = Set<String>()
     private static let lock = NSLock()

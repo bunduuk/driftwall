@@ -292,7 +292,7 @@ final class PhoneLink: ObservableObject {
 enum PhoneCrop {
     private static var root: URL {
         FileManager.default.urls(for: .cachesDirectory, in: .userDomainMask)[0]
-            .appendingPathComponent("Driftwall/phone", isDirectory: true)
+            .appendingPathComponent("Nivra/phone", isDirectory: true)
     }
 
     static func sizeFolderName(_ w: Int, _ h: Int) -> String { "\(w)x\(h)" }

@@ -162,12 +162,12 @@ enum Sources {
                                       favorites: 0, views: 0,
                                       thumbs: Wallhaven.Thumbs(large: $0.urls.regular, small: $0.urls.small),
                                       credit: $0.user?.name,
-                                      creditURL: $0.user.map { $0.links.html + "?utm_source=Driftwall&utm_medium=referral" })
+                                      creditURL: $0.user.map { $0.links.html + "?utm_source=Nivra&utm_medium=referral" })
             }
     }
 
     /// Wikimedia asks apps to say who they are in the User-Agent.
-    private static let commonsAgent = "Nivra/0.1 (https://github.com/bunduuk/driftwall)"
+    private static let commonsAgent = "Nivra/0.1 (https://github.com/bunduuk/nivra)"
 
     private static func commons(_ style: Style, _ page: Int) async throws -> [Wallhaven.Item] {
         // Featured pictures first, then ones the community marked as good quality.

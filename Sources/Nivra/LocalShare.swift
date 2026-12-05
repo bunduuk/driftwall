@@ -132,7 +132,7 @@ private extension NWConnection {
 
 /// Sharing between Macs on the same Wi-Fi, with no iCloud and no folder. Off until you switch it on.
 ///
-/// Each Mac announces itself over Bonjour (`_driftwall._tcp`). You pair once: the other Mac shows
+/// Each Mac announces itself over Bonjour (`_nivra._tcp`). You pair once: the other Mac shows
 /// the same 4 digit code and asks you to allow it. After that, a picture goes straight from one Mac
 /// to the other, and is only accepted from Macs you have paired with.
 @MainActor
@@ -189,7 +189,7 @@ final class LocalShare: ObservableObject {
                 "id": Data(id.utf8),
                 "name": Data(engine.settings.deviceName.utf8),
             ])
-            listener.service = NWListener.Service(name: "Nivra-\(id.prefix(8))", type: "_driftwall._tcp", txtRecord: txt)
+            listener.service = NWListener.Service(name: "Nivra-\(id.prefix(8))", type: "_nivra._tcp", txtRecord: txt)
             listener.newConnectionHandler = { [weak self] connection in
                 Task { @MainActor in self?.accept(connection) }
             }
@@ -199,7 +199,7 @@ final class LocalShare: ObservableObject {
             engine.status = "Could not start nearby sharing: \(error.localizedDescription)"
         }
 
-        let browser = NWBrowser(for: .bonjourWithTXTRecord(type: "_driftwall._tcp", domain: nil), using: .tcp)
+        let browser = NWBrowser(for: .bonjourWithTXTRecord(type: "_nivra._tcp", domain: nil), using: .tcp)
         browser.browseResultsChangedHandler = { [weak self] results, _ in
             Task { @MainActor in self?.update(results) }
         }

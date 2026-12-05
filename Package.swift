@@ -2,12 +2,12 @@
 import PackageDescription
 
 let package = Package(
-    name: "Driftwall",
+    name: "Nivra",
     platforms: [.macOS(.v13)],
     targets: [
         .executableTarget(
-            name: "Driftwall",
-            path: "Sources/Driftwall"
+            name: "Nivra",
+            path: "Sources/Nivra"
         )
     ]
 )

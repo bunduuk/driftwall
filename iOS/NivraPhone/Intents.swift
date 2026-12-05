@@ -41,7 +41,8 @@ struct GetWallpaperIntent: AppIntent {
             try? await MacLink.sync(overall: 15, findTimeout: 2)
         }
         let state = Storage.state()
-        let list = state.pictures.filter { Storage.data(for: $0.id) != nil }
+        // Only checks the files are there; reading them all would load every picture into memory.
+        let list = state.pictures.filter { Storage.exists($0.id) }
         guard !list.isEmpty else { throw NoWallpaper() }
         let target = Storage.target
 
@@ -67,7 +68,7 @@ struct GetWallpaperIntent: AppIntent {
         var give = picked.id
         if target.setsPhone {
             Storage.update { $0.phoneShownID = picked.id }
-        } else if let shown = state.phoneShownID, Storage.data(for: shown) != nil {
+        } else if let shown = state.phoneShownID, Storage.exists(shown) {
             give = shown
         }
         guard let data = Storage.data(for: give) else { throw NoWallpaper() }

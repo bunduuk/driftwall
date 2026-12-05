@@ -28,7 +28,7 @@ actor RemoteImageStore {
 
     private static let folder: URL = {
         let base = FileManager.default.urls(for: .cachesDirectory, in: .userDomainMask)[0]
-        let dir = base.appendingPathComponent("Driftwall/previews", isDirectory: true)
+        let dir = base.appendingPathComponent("Nivra/previews", isDirectory: true)
         try? FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
         return dir
     }()

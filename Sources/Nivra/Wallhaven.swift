@@ -174,7 +174,7 @@ enum Wallhaven {
         // Already fetched for a preview: no need to download it again.
         if let cached = try? Data(contentsOf: RemoteImageStore.file(for: path)), !cached.isEmpty { return cached }
         var request = URLRequest(url: url)
-        request.setValue(url.host?.contains("wikimedia") == true ? "Nivra/0.1 (https://github.com/bunduuk/driftwall)" : "Nivra/0.1", forHTTPHeaderField: "User-Agent")
+        request.setValue(url.host?.contains("wikimedia") == true ? "Nivra/0.1 (https://github.com/bunduuk/nivra)" : "Nivra/0.1", forHTTPHeaderField: "User-Agent")
         let (data, response) = try await Net.data(for: request)
         if let http = response as? HTTPURLResponse, http.statusCode != 200 {
             throw WallhavenError.badStatus(http.statusCode)

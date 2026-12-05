@@ -75,6 +75,7 @@ enum Storage {
 
     static func url(for id: String) -> URL { folder.appendingPathComponent(PhoneProtocol.safeName(id) + ".jpg") }
     static func data(for id: String) -> Data? { try? Data(contentsOf: url(for: id)) }
+    static func exists(_ id: String) -> Bool { FileManager.default.fileExists(atPath: url(for: id).path) }
     static func save(_ data: Data, for id: String) throws { try data.write(to: url(for: id), options: .atomic) }
     static func remove(_ id: String) { try? FileManager.default.removeItem(at: url(for: id)) }
 
@@ -141,7 +142,7 @@ enum Storage {
 
     private static func query() -> [String: Any] {
         [kSecClass as String: kSecClassGenericPassword,
-         kSecAttrService as String: "app.driftwall.phone",
+         kSecAttrService as String: "app.nivra.phone",
          kSecAttrAccount as String: "mac-secret"]
     }
 

@@ -2,6 +2,8 @@ import SwiftUI
 
 @main
 struct NivraMain: App {
+    init() { Migration.run() }
+
     @NSApplicationDelegateAdaptor(AppDelegate.self) private var delegate
     @StateObject private var engine = Engine.shared
 
@@ -119,7 +121,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         // (for example one started with `swift run`) are asked to quit.
         let me = ProcessInfo.processInfo.processIdentifier
         for app in NSWorkspace.shared.runningApplications
-        where app.processIdentifier != me && ["Nivra", "Driftwall"].contains(app.executableURL?.lastPathComponent) {
+        where app.processIdentifier != me && app.executableURL?.lastPathComponent == "Nivra" {
             app.terminate()
         }
     }

@@ -315,6 +315,8 @@ final class Engine: ObservableObject {
         WakeMonitor.start()
         applyShortcuts()
         restoreCurrent()
+        // The library folder moved with the rename, so the desktop still points at the old place. Set it again.
+        if Store.movedFromOldName, let id = currentID { show(id, reason: "") }
         restartTimer(continuing: true)
         status = "Ready"
 

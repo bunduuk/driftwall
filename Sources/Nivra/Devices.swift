@@ -231,7 +231,7 @@ struct DevicesPage: View {
             }
             if household.isInICloud {
                 stepGroup("Invite from Finder", [
-                    ("Right-click the folder", "Right-click \(household.folderURL?.lastPathComponent ?? "Driftwall Household") and choose Share."),
+                    ("Right-click the folder", "Right-click \(household.folderURL?.lastPathComponent ?? "Nivra Household") and choose Share."),
                     ("Choose Collaborate", "Under the people options, set it to Only invited people, with permission Can make changes."),
                     ("Send it", "Pick Messages or Mail and send it to them. They accept it, open Nivra, and press Join household."),
                 ], start: 1)

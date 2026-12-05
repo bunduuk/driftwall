@@ -4,7 +4,7 @@ import CryptoKit
 
 // How the Mac and the iPhone app talk to each other. This file is used by both apps.
 //
-// - The Mac advertises itself over Bonjour (`_driftwallphone._tcp`), on the same Wi-Fi or directly
+// - The Mac advertises itself over Bonjour (`_nivraphone._tcp`), on the same Wi-Fi or directly
 //   to a nearby phone (the same way AirDrop finds people), so the two do not need the same network
 //   or the same iCloud account.
 // - Pairing happens once: the Mac shows a QR code holding a one-time secret. The phone scans it, the
@@ -15,7 +15,7 @@ import CryptoKit
 //   the internet.
 
 enum PhoneProtocol {
-    static let service = "_driftwallphone._tcp"
+    static let service = "_nivraphone._tcp"
     static let version = 1
     static let maxFrame = 16 * 1024 * 1024
 
@@ -55,7 +55,7 @@ struct PairingLink: Equatable {
 
     var text: String {
         var parts = URLComponents()
-        parts.scheme = "driftwall"
+        parts.scheme = "nivra"
         parts.host = "pair"
         parts.queryItems = [URLQueryItem(name: "m", value: macID),
                             URLQueryItem(name: "n", value: macName),
@@ -71,7 +71,7 @@ struct PairingLink: Equatable {
 
     init?(text: String) {
         guard let parts = URLComponents(string: text.trimmingCharacters(in: .whitespacesAndNewlines)),
-              parts.scheme == "driftwall", parts.host == "pair",
+              parts.scheme == "nivra", parts.host == "pair",
               let m = parts.queryItems?.first(where: { $0.name == "m" })?.value, !m.isEmpty, m.count <= 64,
               let k = parts.queryItems?.first(where: { $0.name == "k" })?.value,
               let secret = Data(base64URL: k), secret.count == 32 else { return nil }
@@ -229,8 +229,8 @@ final class SecureLink: @unchecked Sendable {
     private static func keys(secret: Data, clientNonce: Data, serverNonce: Data) -> (c2s: SymmetricKey, s2c: SymmetricKey) {
         let base = SymmetricKey(data: secret)
         let salt = clientNonce + serverNonce
-        let c2s = HKDF<SHA256>.deriveKey(inputKeyMaterial: base, salt: salt, info: Data("driftwall phone v1 c2s".utf8), outputByteCount: 32)
-        let s2c = HKDF<SHA256>.deriveKey(inputKeyMaterial: base, salt: salt, info: Data("driftwall phone v1 s2c".utf8), outputByteCount: 32)
+        let c2s = HKDF<SHA256>.deriveKey(inputKeyMaterial: base, salt: salt, info: Data("nivra phone v1 c2s".utf8), outputByteCount: 32)
+        let s2c = HKDF<SHA256>.deriveKey(inputKeyMaterial: base, salt: salt, info: Data("nivra phone v1 s2c".utf8), outputByteCount: 32)
         return (c2s, s2c)
     }
 

@@ -555,7 +555,7 @@ func intervalLabel(_ minutes: Int) -> String {
 // MARK: - Frame tracking and hover tips
 
 /// Name of the coordinate space that covers the whole main window.
-let appSpace = "driftwall.app"
+let appSpace = "nivra.app"
 
 /// Knows where a view sits, but only works it out when asked (a hover, a click).
 /// Following every view's position during scrolling made pages stutter.

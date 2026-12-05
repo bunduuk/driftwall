@@ -12,7 +12,7 @@ VERSION="${VERSION:-0.1.5}"
 APP="Nivra.app"
 echo "Building release binary..."
 swift build -c release
-BIN="$(swift build -c release --show-bin-path)/Driftwall"
+BIN="$(swift build -c release --show-bin-path)/Nivra"
 
 rm -rf "$APP"
 mkdir -p "$APP/Contents/MacOS" "$APP/Contents/Resources"
@@ -26,7 +26,7 @@ cat > "$APP/Contents/Info.plist" <<PLIST
 <dict>
     <key>CFBundleName</key><string>Nivra</string>
     <key>CFBundleDisplayName</key><string>Nivra</string>
-    <key>CFBundleIdentifier</key><string>app.driftwall.mac</string>
+    <key>CFBundleIdentifier</key><string>app.nivra.mac</string>
     <key>CFBundleIconFile</key><string>AppIcon</string>
     <key>CFBundleExecutable</key><string>Nivra</string>
     <key>CFBundlePackageType</key><string>APPL</string>
@@ -36,7 +36,7 @@ cat > "$APP/Contents/Info.plist" <<PLIST
     <key>LSUIElement</key><true/>
     <key>NSHighResolutionCapable</key><true/>
     <key>NSLocalNetworkUsageDescription</key><string>Nivra finds your other Macs on this network so you can send them wallpapers.</string>
-    <key>NSBonjourServices</key><array><string>_driftwall._tcp</string><string>_driftwallphone._tcp</string></array>
+    <key>NSBonjourServices</key><array><string>_nivra._tcp</string><string>_nivraphone._tcp</string></array>
 </dict>
 </plist>
 PLIST
@@ -59,7 +59,7 @@ if [[ "${1:-}" == "--no-install" ]]; then
 fi
 
 pkill -x Nivra 2>/dev/null || true
-pkill -x Driftwall 2>/dev/null || true
+pkill -x Driftwall 2>/dev/null || true   # the app before it was renamed
 sleep 1
 rm -rf "/Applications/$APP" "/Applications/Driftwall.app"   # also clears the copy from before the rename
 cp -R "$APP" "/Applications/$APP"

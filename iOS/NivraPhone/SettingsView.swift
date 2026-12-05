@@ -5,6 +5,13 @@ struct SettingsView: View {
     @State private var name = ""
     @State private var confirmForget = false
 
+    static let shortcutSteps = [
+        "Open Shortcuts and tap +.",
+        "Add the action Get Nivra Wallpaper (search for Nivra).",
+        "Add Set Wallpaper under it. Tap its arrow and turn off Show Preview, so it does not stop to ask.",
+        "Name the shortcut Nivra and tap Done.",
+    ]
+
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 8) {
@@ -51,21 +58,26 @@ struct SettingsView: View {
 
                 SectionLabel(text: "Wallpaper shortcut").padding(.top, 14)
                 VStack(alignment: .leading, spacing: 14) {
-                    Text("iPhone only lets Shortcuts change the wallpaper, so Set on phone runs a small shortcut called “Driftwall”.")
+                    Text("iPhone only lets Shortcuts change the wallpaper, so Set on phone runs a shortcut called “Nivra”.")
                         .font(.subheadline).foregroundStyle(.secondary)
-                    HStack(spacing: 10) {
+                    if Config.shortcutFile != nil {
                         Button("Add the shortcut") { library.installShortcut() }
                             .buttonStyle(PrimaryButton())
-                        Button { library.openShortcuts() } label: { Image(systemName: "arrow.up.forward.app") }
-                            .buttonStyle(SecondaryButton())
+                    } else {
+                        VStack(alignment: .leading, spacing: 8) {
+                            ForEach(Array(Self.shortcutSteps.enumerated()), id: \.offset) { index, step in
+                                HStack(alignment: .firstTextBaseline, spacing: 10) {
+                                    Text("\(index + 1)").font(.footnote.weight(.bold)).foregroundStyle(Color.nivra)
+                                    Text(step).font(.footnote)
+                                }
+                            }
+                        }
+                        Button("Open Shortcuts") { library.openShortcuts() }
+                            .buttonStyle(PrimaryButton())
                     }
-                    Toggle("I have added the shortcut", isOn: Binding(get: { library.shortcutAdded },
-                                                                      set: { library.markShortcutAdded($0) }))
+                    Toggle("I have made the shortcut", isOn: Binding(get: { library.shortcutAdded },
+                                                                     set: { library.markShortcutAdded($0) }))
                         .font(.subheadline)
-                    Divider().overlay(Color.hairline)
-                    Text("Make it quicker").font(.subheadline.weight(.semibold))
-                    Text("Open the Driftwall shortcut in Shortcuts, tap the arrow on Set Wallpaper and turn off Show Preview. It then sets the wallpaper without stopping to ask.")
-                        .font(.footnote).foregroundStyle(.secondary)
                     Divider().overlay(Color.hairline)
                     Text("Change it by itself").font(.subheadline.weight(.semibold))
                     Toggle("Move to the next wallpaper each time it runs by itself", isOn: $library.rotateOnRun)

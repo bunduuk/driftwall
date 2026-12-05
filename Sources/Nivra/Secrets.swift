@@ -10,7 +10,7 @@ final class Secrets: @unchecked Sendable {
     private var values: [String: String] = [:]
     private var loaded = false
     private var readFailed = false      // the Keychain said no (for example access was denied): write nothing
-    private let service = "app.driftwall.mac"
+    private let service = "app.nivra.mac"
     private let account = "api-keys"
 
     /// True once keys from an older settings file were moved in, so the file can be rewritten without them.
@@ -59,7 +59,12 @@ final class Secrets: @unchecked Sendable {
         ]
         var result: CFTypeRef?
         let status = SecItemCopyMatching(query as CFDictionary, &result)
-        if status == errSecItemNotFound { readFailed = false; return [:] }
+        if status == errSecItemNotFound {
+            readFailed = false
+            // Keys saved before the rename sit under the old name. Copy them across once.
+            if let old = readOld(), !old.isEmpty { write(old); return old }
+            return [:]
+        }
         guard status == errSecSuccess, let data = result as? Data,
               let stored = try? JSONDecoder().decode([String: String].self, from: data) else {
             readFailed = true
@@ -67,6 +72,19 @@ final class Secrets: @unchecked Sendable {
         }
         readFailed = false
         return stored
+    }
+
+    private func readOld() -> [String: String]? {
+        let query: [String: Any] = [
+            kSecClass as String: kSecClassGenericPassword,
+            kSecAttrService as String: Migration.oldBundleID,
+            kSecAttrAccount as String: account,
+            kSecReturnData as String: true,
+            kSecMatchLimit as String: kSecMatchLimitOne,
+        ]
+        var result: CFTypeRef?
+        guard SecItemCopyMatching(query as CFDictionary, &result) == errSecSuccess, let data = result as? Data else { return nil }
+        return try? JSONDecoder().decode([String: String].self, from: data)
     }
 
     private func write(_ dictionary: [String: String]) {

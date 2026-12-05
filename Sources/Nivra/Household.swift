@@ -50,7 +50,7 @@ struct MemberInfo: Codable {
 
 /// Sharing between Macs without any server. Nivra looks after one folder:
 ///
-///     Driftwall Household/
+///     Nivra Household/
 ///         household.json
 ///         members/<member>/member.json     made when someone joins
 ///         members/<member>/<share>.json    what that person shares, with the picture
@@ -151,7 +151,7 @@ final class Household: NSObject, ObservableObject, UNUserNotificationCenterDeleg
             Navigation.shared.showToast("iCloud Drive is off on this Mac. Use another folder instead.")
             return
         }
-        join(iCloudDrive.appendingPathComponent("Driftwall Household", isDirectory: true))
+        join(iCloudDrive.appendingPathComponent("Nivra Household", isDirectory: true))
     }
 
     /// Looks in iCloud Drive for a household someone invited you to.
@@ -162,7 +162,8 @@ final class Household: NSObject, ObservableObject, UNUserNotificationCenterDeleg
             return
         }
         found = items.first { url in
-            guard url.lastPathComponent.hasPrefix("Driftwall Household") else { return false }
+            // Households made before the rename are still called Driftwall Household.
+            guard ["Nivra Household", "Driftwall Household"].contains(where: url.lastPathComponent.hasPrefix) else { return false }
             if fm.fileExists(atPath: url.appendingPathComponent("household.json").path) { return true }
             // Still arriving: iCloud shows a stub first. Ask for the real file.
             let stub = url.appendingPathComponent(".household.json.icloud")

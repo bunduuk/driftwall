@@ -161,7 +161,8 @@ enum MacLink {
                 try? Storage.save(body, for: info.id)
             }
             done += 1
-            commit(finished: false)
+            // Saving the list every few pictures (not after each one) keeps a big first sync quick.
+            if done % 5 == 0 { commit(finished: false) }
             progress?(done, missing.count)
         }
         commit(finished: true)

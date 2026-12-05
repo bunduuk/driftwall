@@ -94,12 +94,12 @@ struct ShortcutBanner: View {
     var body: some View {
         HStack(spacing: 10) {
             Image(systemName: "wand.and.stars").foregroundStyle(Color.nivra)
-            Text("Add the shortcut to set wallpapers on this phone")
+            Text("Make the Nivra shortcut to set wallpapers on this phone")
                 .font(.footnote)
                 .foregroundStyle(.white.opacity(0.85))
                 .lineLimit(2)
             Spacer(minLength: 4)
-            Button("Add") { library.installShortcut() }
+            NavigationLink("How") { SettingsView() }
                 .font(.subheadline.weight(.semibold))
                 .foregroundStyle(Color.nivra)
             Button("Done") { library.markShortcutAdded(true) }

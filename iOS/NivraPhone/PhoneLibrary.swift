@@ -13,13 +13,16 @@ final class PhoneLibrary: ObservableObject {
     @Published var notice: String?
     @Published var phoneName = Storage.phoneName
 
-    var isPaired: Bool { mac != nil && Storage.secret != nil }
+    /// Kept up to date in reload(), so screens do not ask the Keychain every time they redraw.
+    @Published private(set) var isPaired = Storage.mac != nil && Storage.secret != nil
     var pictures: [StoredPicture] { state.pictures }
     var current: StoredPicture? { state.pictures.first { $0.id == state.currentID } ?? state.pictures.first }
 
     func reload() {
         state = Storage.state()
         mac = Storage.mac
+        let paired = mac != nil && Storage.secret != nil
+        if paired != isPaired { isPaired = paired }
     }
 
     /// Opened from the QR code scanner.
@@ -160,24 +163,25 @@ final class PhoneLibrary: ObservableObject {
         ByteCountFormatter.string(fromByteCount: Storage.bytesUsed, countStyle: .file)
     }
 
-    /// Opens the Driftwall shortcut, which sets the wallpaper. iPhone apps cannot do that themselves.
+    /// Opens the Nivra shortcut, which sets the wallpaper. iPhone apps cannot do that themselves.
     func runShortcut() {
         var parts = URLComponents(string: "shortcuts://run-shortcut")!
         parts.queryItems = [URLQueryItem(name: "name", value: Config.shortcutName),
-                            URLQueryItem(name: "x-success", value: "driftwallphone://done"),
-                            URLQueryItem(name: "x-cancel", value: "driftwallphone://done"),
-                            URLQueryItem(name: "x-error", value: "driftwallphone://done")]
+                            URLQueryItem(name: "x-success", value: "nivraphone://done"),
+                            URLQueryItem(name: "x-cancel", value: "nivraphone://done"),
+                            URLQueryItem(name: "x-error", value: "nivraphone://done")]
         if let url = parts.url { UIApplication.shared.open(url) }
     }
 
     /// Hands the bundled shortcut to the Shortcuts app, which shows its own Add Shortcut screen for you to confirm.
     func installShortcut() {
         guard let file = Config.shortcutFile else {
-            message = "The shortcut file is missing from this build."
+            // No ready-made file in this build: the steps are shown in Settings, so open Shortcuts to follow them.
+            openShortcuts()
             return
         }
         // Shortcuts opens it from a copy outside the app bundle.
-        let copy = FileManager.default.temporaryDirectory.appendingPathComponent("Driftwall.shortcut")
+        let copy = FileManager.default.temporaryDirectory.appendingPathComponent("Nivra.shortcut")
         try? FileManager.default.removeItem(at: copy)
         do { try FileManager.default.copyItem(at: file, to: copy) } catch {
             message = "Could not prepare the shortcut: \(error.localizedDescription)"

@@ -13,7 +13,7 @@ A Mac menu bar app that keeps a fresh library of 4K abstract, geometric and flui
 
 ## Install
 
-1. Download the latest `Nivra-x.y.z.zip` from [Releases](https://github.com/bunduuk/driftwall/releases).
+1. Download the latest `Nivra-x.y.z.zip` from [Releases](https://github.com/bunduuk/nivra/releases).
 2. Unzip it and drag **Nivra.app** into **Applications**.
 3. Open it. macOS will say it cannot check the app, because Nivra is not notarised by Apple (that needs a paid developer account). Click **Done**, then go to **System Settings → Privacy & Security**, scroll down and click **Open Anyway** next to Nivra. You only do this once.
 
@@ -37,14 +37,14 @@ Needs macOS 13 or later. Once installed, Nivra checks GitHub when it opens (and 
 - No account, no tracking, no server of our own.
 - API keys are stored in the macOS Keychain, never in a file.
 - AI engines only receive the text prompt.
-- Your library lives in `~/Library/Application Support/Driftwall/`.
+- Your library lives in `~/Library/Application Support/Nivra/`.
 
 ## Build it yourself
 
 Needs the Xcode command line tools.
 
-    git clone https://github.com/bunduuk/driftwall.git
-    cd driftwall
+    git clone https://github.com/bunduuk/nivra.git
+    cd nivra
     ./build-app.sh
 
 This builds Nivra.app, copies it to Applications and opens it. `./build-app.sh --zip` makes a zip for a release instead.

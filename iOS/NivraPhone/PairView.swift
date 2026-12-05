@@ -43,7 +43,7 @@ struct PairView: View {
 
                     VStack(alignment: .leading, spacing: 10) {
                         SectionLabel(text: "Or paste the link")
-                        TextField("driftwall://pair…", text: $link)
+                        TextField("nivra://pair…", text: $link)
                             .textInputAutocapitalization(.never)
                             .autocorrectionDisabled()
                             .padding(14)
