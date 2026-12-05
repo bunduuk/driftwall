@@ -5,6 +5,8 @@ name: Release
 on:
   push:
     tags: ["v*"]
+  # Or run it by hand from the Actions page, choosing the release tag in "Use workflow from".
+  workflow_dispatch:
 
 permissions:
   contents: write
@@ -33,5 +35,11 @@ jobs:
           if [ -n "$PREVIOUS" ]; then
             printf '\n**Full list of changes**: https://github.com/%s/compare/%s...%s\n' "$GITHUB_REPOSITORY" "$PREVIOUS" "$GITHUB_REF_NAME" >> notes.md
           fi
-          gh release create "$GITHUB_REF_NAME" "Nivra-$VERSION.zip" \
-            --title "Nivra $VERSION" --notes-file notes.md
+          # A release made on the website already exists: attach the app and use the changelog notes.
+          if gh release view "$GITHUB_REF_NAME" >/dev/null 2>&1; then
+            gh release upload "$GITHUB_REF_NAME" "Nivra-$VERSION.zip" --clobber
+            gh release edit "$GITHUB_REF_NAME" --title "Nivra $VERSION" --notes-file notes.md
+          else
+            gh release create "$GITHUB_REF_NAME" "Nivra-$VERSION.zip" \
+              --title "Nivra $VERSION" --notes-file notes.md
+          fi
